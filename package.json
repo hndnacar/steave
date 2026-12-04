@@ -1,0 +1,21 @@
+{
+  "name": "seat-evo-pro",
+  "version": "2.0.0",
+  "description": "3D AI Vision, ISO 2631 Vibration Telemetry & Automotive Seating Engineering Simulation",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "threejs",
+    "webgl",
+    "automotive",
+    "seating",
+    "ai-vision",
+    "telemetry",
+    "simulation",
+    "iso-2631",
+    "chatbot"
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,408 @@
+/* ==========================================================================
+   SEAT EVO PRO — AI Vision, Automotive Seating & Engineering Simulation
+   ========================================================================== */
+
+:root {
+    --hud-bg: linear-gradient(145deg, rgba(12, 19, 34, 0.88) 0%, rgba(6, 10, 20, 0.94) 100%);
+    --hud-border: rgba(148, 163, 184, 0.22);
+    --accent-cyan: #22d3ee;
+    --accent-purple: #a855f7;
+    --accent-emerald: #10b981;
+    --accent-rose: #f43f5e;
+    --accent-amber: #f59e0b;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+    background-color: #030712;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    user-select: none;
+    color: #f1f5f9;
+}
+
+.font-tech {
+    font-family: 'Orbitron', monospace;
+}
+
+.font-mono-tech {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.5);
+}
+::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.4);
+    border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(56, 189, 248, 0.75);
+}
+
+/* 3D Canvas & Cinematic Overlays */
+#canvas-container {
+    width: 100vw;
+    height: 100vh;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    cursor: default;
+}
+
+#canvas-container.orbit-active {
+    cursor: grab;
+}
+#canvas-container.orbit-active:active {
+    cursor: grabbing;
+}
+
+.vignette-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: radial-gradient(circle at center, transparent 60%, rgba(2, 6, 23, 0.78) 100%);
+}
+
+/* Subtle X-Ray Scanlines when X-Ray Mode is active */
+.xray-scanlines {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    background: repeating-linear-gradient(
+        0deg,
+        rgba(34, 211, 238, 0.04) 0px,
+        rgba(34, 211, 238, 0.04) 1px,
+        transparent 1px,
+        transparent 4px
+    );
+}
+body.xray-mode .xray-scanlines {
+    opacity: 1;
+}
+
+/* Impact screen flash */
+#impact-flash {
+    position: absolute;
+    inset: 0;
+    z-index: 12;
+    pointer-events: none;
+    background: radial-gradient(circle at center, transparent 40%, rgba(244, 63, 94, 0.45) 100%);
+    opacity: 0;
+    transition: opacity 0.12s ease-out;
+}
+#impact-flash.flash-active {
+    opacity: 1;
+}
+
+/* 3D Computer Vision Overlay Markers */
+#cv-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.cv-box {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    border: 1.5px solid #10b981;
+    background: rgba(6, 78, 59, 0.86);
+    box-shadow: 0 0 18px rgba(16, 185, 129, 0.45);
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #6ee7b7;
+    white-space: nowrap;
+    backdrop-filter: blur(4px);
+    transition: border-color 0.2s, background 0.2s, color 0.2s, opacity 0.2s;
+}
+.cv-box::before,
+.cv-box::after {
+    content: '';
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-color: inherit;
+}
+.cv-box::before {
+    top: -3px;
+    left: -3px;
+    border-top: 2px solid;
+    border-left: 2px solid;
+}
+.cv-box::after {
+    bottom: -3px;
+    right: -3px;
+    border-bottom: 2px solid;
+    border-right: 2px solid;
+}
+
+.cv-box.cv-nok {
+    border-color: #f43f5e;
+    background: rgba(136, 19, 55, 0.92);
+    box-shadow: 0 0 24px rgba(244, 63, 94, 0.85);
+    color: #fecdd3;
+    animation: pulseNok 0.55s infinite alternate;
+}
+
+.cv-box.cv-info {
+    border-color: #38bdf8;
+    background: rgba(12, 74, 110, 0.88);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.5);
+    color: #bae6fd;
+}
+
+.cv-box.cv-warm {
+    border-color: #f97316;
+    background: rgba(124, 45, 18, 0.9);
+    box-shadow: 0 0 20px rgba(249, 115, 22, 0.65);
+    color: #fed7aa;
+}
+
+@keyframes pulseNok {
+    from { transform: translate(-50%, -50%) scale(1); }
+    to { transform: translate(-50%, -50%) scale(1.07); }
+}
+
+/* Glassmorphic Pro Panel */
+.pro-panel {
+    background: var(--hud-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--hud-border);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Start / Splash Screen */
+#start-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    background: radial-gradient(circle at 50% 42%, rgba(15, 23, 42, 0.68) 0%, rgba(3, 7, 18, 0.96) 100%);
+    backdrop-filter: blur(6px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 2rem;
+    text-align: center;
+    transition: opacity 0.6s ease, visibility 0.6s ease;
+}
+#start-screen.hidden-screen {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.feature-pill {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 12px;
+    padding: 0.6rem 0.9rem;
+    text-align: left;
+    transition: border-color 0.25s, transform 0.25s;
+}
+.feature-pill:hover {
+    border-color: rgba(56, 189, 248, 0.65);
+    transform: translateY(-2px);
+}
+
+/* Main Game HUD */
+#game-hud {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+}
+#game-hud.active-hud {
+    opacity: 1;
+}
+.interactive {
+    pointer-events: auto;
+}
+
+/* Banners & Popups */
+#stage-transition-banner {
+    position: absolute;
+    top: 22%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.9);
+    z-index: 35;
+    pointer-events: none;
+    opacity: 0;
+    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#stage-transition-banner.show-banner {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+#ai-autonomous-popup {
+    position: absolute;
+    top: 124px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-18px);
+    z-index: 38;
+    pointer-events: none;
+    opacity: 0;
+    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#ai-autonomous-popup.show-ai-popup {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* Modals (Quiz & Final Report) */
+.modal-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 42;
+    background: rgba(3, 7, 18, 0.85);
+    backdrop-filter: blur(12px);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 1.25rem;
+}
+.modal-backdrop.active-modal {
+    display: flex;
+    animation: fadeInModal 0.28s ease-out;
+}
+@keyframes fadeInModal {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+/* Keycaps & Buttons */
+.key-cap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    border: 1px solid #475569;
+    border-bottom: 3px solid #334155;
+    border-radius: 6px;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 700;
+    font-size: 9.5px;
+    color: #38bdf8;
+}
+
+.hud-btn {
+    padding: 0.25rem 0.55rem;
+    border-radius: 7px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(100, 116, 139, 0.35);
+    color: #cbd5e1;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+.hud-btn:hover {
+    border-color: #38bdf8;
+    color: #ffffff;
+    background: rgba(14, 116, 144, 0.45);
+}
+.hud-btn.active {
+    background: linear-gradient(135deg, #06b6d4 0%, #2563eb 100%);
+    border-color: #67e8f9;
+    color: #020617;
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.45);
+}
+
+.stage-btn.active-stage {
+    background: #22d3ee;
+    color: #020617;
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+}
+
+/* Telemetry Dock */
+#telemetry-dock {
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+}
+#telemetry-dock.dock-hidden {
+    transform: translateX(-115%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Orbit Hint Banner */
+#orbit-hint {
+    position: absolute;
+    bottom: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+#orbit-hint.visible {
+    opacity: 1;
+}
+
+/* Chatbot styling */
+#ai-chat-window {
+    user-select: text;
+    transform-origin: bottom right;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.chat-bubble-ai {
+    background: linear-gradient(145deg, rgba(8, 51, 68, 0.72), rgba(15, 23, 42, 0.88));
+    border: 1px solid rgba(34, 211, 238, 0.32);
+    color: #e0f2fe;
+}
+.chat-bubble-user {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(51, 65, 85, 0.85));
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #f8fafc;
+}
+.chat-preset-btn {
+    padding: 0.25rem 0.55rem;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: all 0.2s;
+    cursor: pointer;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1120px) {
+    #telemetry-dock {
+        display: none;
+    }
+    .mission-panel-responsive {
+        width: 310px !important;
+    }
+}

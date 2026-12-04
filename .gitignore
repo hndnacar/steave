@@ -1,0 +1,19 @@
+# Ortam değişkenleri ve gizli API anahtarları (ASLA commit edilmez)
+.env
+.env.local
+.env.*.local
+*.secret
+*.key
+secrets/
+
+# Bağımlılıklar ve log dosyaları
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+*.log
+
+# İşletim sistemi ve editör dosyaları
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
