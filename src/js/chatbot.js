@@ -211,8 +211,11 @@ window.SeatEvo.Chatbot = (function () {
         if (/(aşama|step|etap)\s*([1-4])/i.test(lower)) {
             const m = lower.match(/(?:aşama|step|etap)\s*([1-4])/i);
             const target = parseInt(m[1], 10);
-            executeActionFn('setStage', target);
-            return `🚀 Simülasyon <b>Step ${target} (${window.SeatEvo.STAGES[target].title})</b> aşamasına geçirildi!`;
+            const res = executeActionFn('setStage', target);
+            if (res && res.locked) {
+                return `🔒 <b>Step ${target} henüz kilitli!</b> Yeni koltuğa geçebilmek için önce <b>Step ${res.unlockedStage}</b> etabını 5 çarpmaya ulaşmadan tamamlamalısın!`;
+            }
+            return `🚀 Simülasyon <b>Step ${target} (${window.SeatEvo.STAGES[target].shortName})</b> aşamasına geçirildi!`;
         }
         if (/(ısıtma|termal|vip).*(aç|aktif|kapat)/i.test(lower)) {
             const res = executeActionFn('toggleVip');
@@ -286,17 +289,19 @@ window.SeatEvo.Chatbot = (function () {
             • <b>Sohbet Komutları:</b> "Konyak deri yap", "Konfigüratörü aç", "Karşılaştır", "Teklif indir", "X-Ray aç"`;
         }
 
-        // 5. Live Telemetry & Integrity Analysis
-        if (/(analiz|telemetri|hız|sarsıntı|durum|g-kuvvet|skor|rapor|bütünlük|yorgunluk)/i.test(q)) {
+        // 5. Live Telemetry & Crash Lives Analysis
+        if (/(analiz|telemetri|hız|sarsıntı|durum|g-kuvvet|skor|rapor|bütünlük|yorgunluk|can|çarpma)/i.test(q)) {
+            const crashes = st.stageCrashes ?? 0;
+            const remaining = Math.max(0, 5 - crashes);
             const statusAlert =
-                st.integrity < 45
-                    ? '🚨 <b>Kritik Uyarı:</b> Koltuk yapısal bütünlüğü çok düşük! Bir sonraki darbede ECE R17 testi başarısız olabilir.'
-                    : st.fatigue > 65
-                    ? '⚠️ <b>Yorgunluk Uyarısı:</b> ISO 2631 omurga yükü kritik seviyeye yaklaşıyor!'
-                    : '✅ Yapısal bütünlük ve sürücü ergonomisi güvenli aralıkta.';
-            return `📊 <b>Canlı Test Telemetrisi (${stageInfo.shortName}):</b><br>
-            • <b>Yapısal Bütünlük:</b> %${Math.round(st.integrity)} | <b>Yorgunluk:</b> %${Math.round(st.fatigue)} | <b>Temiz Seri:</b> x${st.cleanStreak}<br>
-            • <b>Hız:</b> ${st.kmh} km/h | <b>ISO RMS:</b> ${st.currentRms.toFixed(2)} m/s² | <b>Yanal G:</b> ${st.latG.toFixed(2)}G<br>
+                crashes >= 4
+                    ? '🚨 <b>SON CAN (4/5)!</b> Bir çarpma daha olursa oyun biter ve yeni koltuğa geçemezsin! Yeşil tamir kiti topla!'
+                    : crashes >= 3
+                    ? '⚠️ <b>Hasar Uyarısı (3/5):</b> Koltuğunuz ağır hasar aldı! Dikkatli sürün veya yeşil tamir kiti alın.'
+                    : '✅ Koltuk sağlam ve can kalkanların güvende.';
+            return `📊 <b>Canlı Oyun & Telemetri Özeti (${stageInfo.shortName}):</b><br>
+            • <b>Kalan Can:</b> ${remaining} / 5 (${crashes} Çarpma) | <b>Temiz Seri:</b> x${st.cleanStreak} | <b>Skor:</b> ${st.score}<br>
+            • <b>Hız:</b> ${st.kmh} km/h | <b>Sarsıntı:</b> ${st.currentRms.toFixed(2)} m/s² | <b>Turbo:</b> %${Math.round(st.turboCharge ?? 100)}<br>
             • ${statusAlert}`;
         }
 

@@ -27,8 +27,9 @@
         started: false,
         freeDriveMode: false,
         showroomMode: false,
+        stageBeforeShowroom: 1,
         currentStage: 1,
-        unlockedStage: 1,       // Stages 2-4 unlock as you pass each stage!
+        unlockedStage: 1,       // Stages 2-4 strictly locked until you beat each stage!
         score: 0,
         highScore: savedHighScore,
         distanceDriven: 0,
@@ -240,12 +241,13 @@
         state.carSpeed = 0;
         keys.up = false;
         keys.turbo = false;
+        document.getElementById('quiz-modal')?.classList.remove('active-modal');
         window.SeatEvo.AudioEngine?.playGameOver();
 
         const info = STAGES[state.currentStage];
-        document.getElementById('fail-title').innerText = 'GAME OVER — KOLTUĞUNUZ DEĞİŞTİRİLMELİ!';
+        document.getElementById('fail-title').innerText = 'GAME OVER — YENİ KOLTUĞA GEÇİLEMEZ!';
         document.getElementById('fail-reason').innerText =
-            `5 kez engele çarptın! "${info.shortName}" bu zorlu yola dayanamadı ve yapısal hasar gördü. Yeni koltuğun kilidini açabilmek için bu etabı 5 çarpmaya ulaşmadan tamamlamalısın!`;
+            `5 kez engele çarptın! "${info.shortName}" ağır hasar aldı ve koltuğunun değiştirilmesi gerekiyor. Bir sonraki koltuğun kilidini açmak için bu etabı 5 çarpmaya ulaşmadan tamamlamalısın!`;
         document.getElementById('fail-stat-stage').innerText = `STEP ${state.currentStage} (${info.shortName})`;
         document.getElementById('fail-stat-crashes').innerText = `5 / ${CONFIG.MAX_CRASHES} Çarpma`;
         document.getElementById('fail-stat-rms').innerText = `${state.score} Puan`;
@@ -639,6 +641,22 @@
     // =========================================================================
     // 7. 3D SHOWROOM CONFIGURATOR CALLBACKS
     // =========================================================================
+    function previewShowroomSeat(stageNum) {
+        // Only swap the 3D preview model & night lighting without changing gameplay progression!
+        [1, 2, 3, 4].forEach(s => {
+            leftStages[s].visible = (s === stageNum);
+            rightStages[s].visible = (s === stageNum);
+        });
+        const info = STAGES[stageNum];
+        const isNight = (stageNum === 4);
+        scn.scene.background.setHex(info.skyColor);
+        scn.scene.fog.color.setHex(info.fogColor);
+        scn.groundMat.color.setHex(info.groundColor);
+        scn.sunLight.intensity = isNight ? 0.45 : 1.45;
+        scn.headlightsGroup.visible = isNight;
+        scn.ambientStrips.visible = isNight;
+    }
+
     window.SeatEvo.Configurator.init({
         onOpen: (fromStart, stageNum) => {
             if (fromStart && !state.started) {
@@ -646,28 +664,34 @@
                 window.SeatEvo.AudioEngine.init();
                 document.getElementById('start-screen').classList.add('hidden-screen');
                 document.getElementById('game-hud').classList.add('active-hud');
+                applyStage(1, true);
             }
-            document.getElementById('fail-modal')?.classList.remove('active-modal');
-            state.failedOpen = false;
+            if (state.failedOpen) {
+                // Do not let Configurator dismiss Game Over!
+                window.SeatEvo.Configurator.closeDrawer();
+                return;
+            }
+            state.stageBeforeShowroom = state.currentStage;
             state.showroomMode = true;
             state.carSpeed = 0;
             keys.up = false;
 
-            if (state.currentStage !== stageNum) {
-                applyStage(stageNum, true);
-            }
+            previewShowroomSeat(stageNum);
             orbit.yaw = 2.32;
             orbit.pitch = 0.24;
             orbit.radius = 2.68;
             setCameraMode('orbit');
         },
         onClose: () => {
+            if (!state.showroomMode) return;
             state.showroomMode = false;
+            // Strictly restore the player's actual unlocked gameplay stage (no free stage skipping!)
+            previewShowroomSeat(state.stageBeforeShowroom);
             setCameraMode('cockpit');
         },
         onVisualChange: cfg => {
-            if (state.showroomMode && state.currentStage !== cfg.stageNum) {
-                applyStage(cfg.stageNum, true);
+            if (state.showroomMode) {
+                previewShowroomSeat(cfg.stageNum);
             }
             seatSystem.applyCustomization({
                 upholsteryHex: cfg.upholsteryHex,
@@ -696,7 +720,19 @@
         onTestDrive: ({ stageNum, addons, quote }) => {
             state.customAddons = { ...addons };
             state.showroomMode = false;
-            state.unlockedStage = Math.max(state.unlockedStage, stageNum);
+
+            // Enforce strict game progression: locked stages cannot be bypassed via Configurator!
+            if (!state.freeDriveMode && stageNum > state.unlockedStage) {
+                previewShowroomSeat(state.stageBeforeShowroom);
+                setCameraMode('cockpit');
+                window.SeatEvo.AudioEngine?.playError();
+                showFloatingToast(
+                    `🔒 ${quote.tier.name} (Step ${stageNum}) KİLİTLİ! Önce Step ${state.unlockedStage} etabını kazanmalısın!`,
+                    'warn'
+                );
+                return;
+            }
+
             applyStage(stageNum);
             setCameraMode('cockpit');
             if (stageNum === 4 && addons.thermal) {
@@ -720,7 +756,14 @@
             : `${Math.floor(state.distanceDriven)} / ${target} m`;
         document.getElementById('mission-bar').style.width = `${pct}%`;
 
-        if (!state.freeDriveMode && !state.showroomMode && state.distanceDriven >= target && !state.quizOpen && !state.failedOpen) {
+        if (
+            !state.freeDriveMode &&
+            !state.showroomMode &&
+            state.stageCrashes < CONFIG.MAX_CRASHES &&
+            state.distanceDriven >= target &&
+            !state.quizOpen &&
+            !state.failedOpen
+        ) {
             if (state.currentStage === 4 && !state.vipActive) {
                 toggleVipFeatures(true);
             }
@@ -730,6 +773,7 @@
     }
 
     function openStageQuiz() {
+        if (state.failedOpen || state.stageCrashes >= CONFIG.MAX_CRASHES) return;
         state.quizOpen = true;
         keys.up = false;
         keys.turbo = false;
@@ -924,9 +968,11 @@
             if (action === 'toggleXRay') return toggleXRayMode();
             if (action === 'setCamera') return setCameraMode(arg);
             if (action === 'setStage') {
-                state.unlockedStage = Math.max(state.unlockedStage, arg);
+                if (!state.freeDriveMode && arg > state.unlockedStage) {
+                    return { locked: true, unlockedStage: state.unlockedStage };
+                }
                 applyStage(arg);
-                return arg;
+                return { locked: false, stage: arg };
             }
             if (action === 'toggleVip') return toggleVipFeatures(false);
             if (action === 'setDriveMode') {
