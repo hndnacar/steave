@@ -7,11 +7,15 @@ window.SeatEvo = window.SeatEvo || {};
 
 window.SeatEvo.CONFIG = {
     MAX_SPEED_UNITS: 0.78,
+    TURBO_SPEED_MULTIPLIER: 1.38,
     KMH_FACTOR: 185,
     DISTANCE_RATE: 34,
     ROAD_HALF_WIDTH: 4.1,
     USD_TO_TRY_RATE: 38.5,
+    MAX_CRASHES: 5,              // 5 crashes = Game Over! Cannot unlock next seat!
     CLEAN_DODGE_POINTS: 25,
+    PICKUP_STAR_POINTS: 75,
+    PICKUP_REPAIR_POINTS: 50,
     CRASH_PENALTY_POINTS: 40
 };
 

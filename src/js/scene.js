@@ -350,6 +350,58 @@ window.SeatEvo.SceneManager = (function () {
             obstacles.push(obsGroup);
         }
 
+        // Collectible 3D Road Pickups (Gold Turbo Stars + Emerald Repair Kits!)
+        const pickups = [];
+        const starMat = new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.65,
+            metalness: 0.7,
+            roughness: 0.2
+        });
+        const repairMat = new THREE.MeshStandardMaterial({
+            color: 0x10b981,
+            emissive: 0x059669,
+            emissiveIntensity: 0.7,
+            metalness: 0.5,
+            roughness: 0.25
+        });
+
+        for (let i = 0; i < 3; i++) {
+            const isRepair = i === 2;
+            const pGroup = new THREE.Group();
+            const laneX = isRepair ? 0 : i === 0 ? 1.9 : -1.9;
+            pGroup.position.set(laneX, 0.62, -52 - i * 48);
+            pGroup.userData = {
+                laneX,
+                type: isRepair ? 'repair' : 'star',
+                collected: false
+            };
+
+            if (isRepair) {
+                // Glowing green cross/kit
+                const box1 = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.18), repairMat);
+                const box2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.54, 0.18), repairMat);
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.42, 0.03, 8, 24),
+                    new THREE.MeshBasicMaterial({ color: 0x6ee7b7 })
+                );
+                pGroup.add(box1, box2, ring);
+            } else {
+                // Glowing golden diamond crystal
+                const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), starMat);
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.46, 0.025, 8, 24),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                );
+                ring.rotation.x = Math.PI / 2;
+                pGroup.add(gem, ring);
+            }
+
+            worldGroup.add(pGroup);
+            pickups.push(pGroup);
+        }
+
         // Dynamic Rain Particle System
         const rainGeo = new THREE.BufferGeometry();
         const rainCount = 850;
@@ -550,6 +602,7 @@ window.SeatEvo.SceneManager = (function () {
             roadLines,
             envObjects,
             obstacles,
+            pickups,
             rainSystem,
             rainMat,
             sunLight,

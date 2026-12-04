@@ -170,6 +170,24 @@ window.SeatEvo.AudioEngine = (function () {
         playTone(220, 140, 0.22, 'sawtooth', 0.14);
     }
 
+    function playPickup(isRepair = false) {
+        if (!initialized || muted) return;
+        if (isRepair) {
+            playTone(440, 660, 0.12, 'sine', 0.16);
+            setTimeout(() => playTone(660, 880, 0.18, 'triangle', 0.16), 95);
+        } else {
+            playTone(580, 980, 0.14, 'sine', 0.15);
+            setTimeout(() => playTone(980, 1320, 0.16, 'sine', 0.13), 80);
+        }
+    }
+
+    function playGameOver() {
+        if (!initialized || muted) return;
+        playTone(320, 220, 0.22, 'sawtooth', 0.18);
+        setTimeout(() => playTone(220, 150, 0.25, 'sawtooth', 0.18), 180);
+        setTimeout(() => playTone(150, 75, 0.45, 'triangle', 0.22), 380);
+    }
+
     function toggleMute() {
         muted = !muted;
         if (masterGain && ctx) {
@@ -191,6 +209,8 @@ window.SeatEvo.AudioEngine = (function () {
         playCalibration,
         playUiClick,
         playError,
+        playPickup,
+        playGameOver,
         toggleMute,
         isMuted
     };

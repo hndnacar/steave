@@ -1,46 +1,58 @@
 /**
- * SEAT EVO PRO — Core Simulation Engine, Certification Stakes & Showroom Integration
+ * SEAT EVO PRO — Arcade-Engineering Game Engine & 3D Showroom Integration
  * Features:
- * - Real Structural Integrity (100% -> 0%) & Driver Spine Fatigue (0% -> 100%) failure physics
- * - Clean Dodge Streak rewards (+25 pts) & Impact Penalties (-40 pts + 3D sparks + damage visuals)
- * - 3D Seat Configurator & B2B Quote Studio live integration
- * - DeltaTime physics, 360° Orbit Lab, X-Ray mode, Dynamic Night Weather & Final OEM Certificate
+ * - 5-Crash Limit (Game Over!) with escalating seat replacement warnings (3/5, 4/5 -> 5/5 Game Over)
+ * - Locked seat progression (beat each stage to unlock the next seat tier!)
+ * - Turbo Boost [SPACE/SHIFT], Collectible Road Stars (+75 pts & Turbo) & Repair Kits (+1 Life!)
+ * - Clean Dodge Combos, High Score persistence (localStorage), 3D Impact Sparks & Web Audio
+ * - Decluttered HUD with toggleable Live Telemetry Lab [T], 360° Lab [C], X-Ray [X] & 3D Configurator [K]
  */
 (function () {
     const CONFIG = window.SeatEvo.CONFIG;
     const STAGES = window.SeatEvo.STAGES;
     const DRIVE_MODES = window.SeatEvo.DRIVE_MODES;
 
+    const HIGH_SCORE_KEY = 'seat_evo_pro_high_score_v1';
+    let savedHighScore = 0;
+    try {
+        savedHighScore = parseInt(localStorage.getItem(HIGH_SCORE_KEY) || '0', 10) || 0;
+    } catch (_) {
+        savedHighScore = 0;
+    }
+
     // =========================================================================
-    // 1. SIMULATION STATE
+    // 1. GAME & SIMULATION STATE
     // =========================================================================
     const state = {
         started: false,
         freeDriveMode: false,
         showroomMode: false,
         currentStage: 1,
+        unlockedStage: 1,       // Stages 2-4 unlock as you pass each stage!
         score: 0,
+        highScore: savedHighScore,
         distanceDriven: 0,
         totalDistance: 0,
-        crashCount: 0,
+        crashCount: 0,          // Total across run
+        stageCrashes: 0,        // Current stage crashes (0 -> 5 = GAME OVER!)
         cleanStreak: 0,
         bestStreak: 0,
+        turboCharge: 100,       // 0..100%
+        turboActive: false,
         quizOpen: false,
         failedOpen: false,
         vipActive: false,
         vipAutoTriggered: false,
         visionEnabled: true,
         xrayEnabled: false,
-        telemetryOpen: true,
+        telemetryOpen: false,   // Clean uncluttered start! Toggle with [T]
         weldNokState: false,
         driveMode: 'comfort',
         cameraMode: 'cockpit',
 
-        // Real Certification Stakes!
-        integrity: 100,   // 100% -> 0% (0% = Seat Structural Failure!)
-        fatigue: 0,       // 0% -> 100% (100% = Driver ISO 2631 Fatigue Failure!)
+        integrity: 100,
+        fatigue: 0,
 
-        // Custom-configured add-ons active during test drive
         customAddons: {
             thermal: true,
             bolster: true,
@@ -49,7 +61,6 @@
             airbag: false
         },
 
-        // Physics & live telemetry
         carSpeed: 0,
         kmh: 0,
         carSteerX: 0,
@@ -76,7 +87,7 @@
         }
     };
 
-    const keys = { up: false, down: false, left: false, right: false };
+    const keys = { up: false, down: false, left: false, right: false, turbo: false };
 
     const orbit = {
         dragging: false,
@@ -87,7 +98,6 @@
         radius: 2.2
     };
 
-    // Pre-allocated scratch vectors
     const targetSeatScale = new THREE.Vector3(0.88, 0.88, 0.88);
     const cvTempVec = new THREE.Vector3();
     const camTargetPos = new THREE.Vector3();
@@ -118,8 +128,24 @@
     window.SeatEvo.TelemetryUI.init();
 
     // =========================================================================
-    // 3. FLOATING SCORE / EVENT TOAST & INTEGRITY / FATIGUE GAUGES
+    // 3. SCORE, HIGH SCORE, 5-CRASH HEARTS & WARNINGS UI
     // =========================================================================
+    function addScore(delta) {
+        state.score = Math.max(0, state.score + delta);
+        if (state.score > state.highScore) {
+            state.highScore = state.score;
+            try {
+                localStorage.setItem(HIGH_SCORE_KEY, String(state.highScore));
+            } catch (_) {
+                // ignore storage errors
+            }
+        }
+        const sEl = document.getElementById('hud-score');
+        const hEl = document.getElementById('hud-highscore');
+        if (sEl) sEl.innerText = state.score;
+        if (hEl) hEl.innerText = state.highScore;
+    }
+
     function showFloatingToast(text, type = 'good') {
         const el = document.getElementById('event-toast');
         if (!el) return;
@@ -128,95 +154,101 @@
         clearTimeout(el._t);
         el._t = setTimeout(() => {
             el.classList.remove('show-toast');
-        }, 1600);
+        }, 1900);
     }
 
-    function updateVitalGaugesUI() {
-        const intVal = Math.max(0, Math.round(state.integrity));
-        const fatVal = Math.min(100, Math.round(state.fatigue));
+    function updateStageButtonsUI() {
+        document.querySelectorAll('.stage-btn').forEach(btn => {
+            const s = parseInt(btn.dataset.stage, 10);
+            const unlocked = state.freeDriveMode || s <= state.unlockedStage;
+            btn.classList.toggle('active-stage', s === state.currentStage);
+            btn.classList.toggle('opacity-45', !unlocked);
+            btn.innerText = unlocked ? `${s}` : `🔒${s}`;
+            btn.title = unlocked
+                ? `Step ${s}: ${STAGES[s].shortName}`
+                : `Kilitli! Açmak için Step ${s - 1} etabını 5 çarpmadan az hasarla geç.`;
+        });
+    }
 
-        const intText = document.getElementById('vital-integrity-text');
-        const intBar = document.getElementById('vital-integrity-bar');
-        const fatText = document.getElementById('vital-fatigue-text');
-        const fatBar = document.getElementById('vital-fatigue-bar');
+    function updateGameVitalsUI() {
+        const maxC = CONFIG.MAX_CRASHES;
+        const remaining = Math.max(0, maxC - state.stageCrashes);
+        state.integrity = Math.round((remaining / maxC) * 100);
+
+        // Render 5 shield/heart icons!
+        const livesEl = document.getElementById('hud-lives-icons');
+        if (livesEl) {
+            let html = '';
+            for (let i = 0; i < maxC; i++) {
+                const alive = i < remaining;
+                html += alive
+                    ? `<span class="text-sm drop-shadow-[0_0_6px_rgba(16,185,129,0.7)]">🛡️</span>`
+                    : `<span class="text-sm opacity-25 grayscale">💔</span>`;
+            }
+            livesEl.innerHTML = html;
+        }
+
+        const crashCountEl = document.getElementById('hud-crash-count');
+        if (crashCountEl) {
+            crashCountEl.innerText = `${state.stageCrashes} / ${maxC} Çarpma`;
+            crashCountEl.className = `text-[10px] font-tech font-bold ${
+                state.stageCrashes >= 4
+                    ? 'text-rose-400 animate-pulse'
+                    : state.stageCrashes >= 3
+                    ? 'text-amber-400'
+                    : 'text-emerald-400'
+            }`;
+        }
+
+        // Seat Replacement Warning Banner at 3/5 and 4/5 crashes!
+        const warnBanner = document.getElementById('seat-damage-warning');
+        if (warnBanner) {
+            if (state.stageCrashes >= 4) {
+                warnBanner.classList.remove('hidden');
+                warnBanner.className = 'mt-2 p-1.5 rounded-lg bg-rose-500/25 border border-rose-400 text-[10px] font-bold text-rose-200 leading-tight animate-pulse';
+                warnBanner.innerText = '🚨 SON CAN (4/5)! 1 çarpma daha olursa koltuğunuz kırılır ve oyun biter!';
+            } else if (state.stageCrashes >= 3) {
+                warnBanner.classList.remove('hidden');
+                warnBanner.className = 'mt-2 p-1.5 rounded-lg bg-amber-500/20 border border-amber-400/70 text-[10px] font-bold text-amber-200 leading-tight';
+                warnBanner.innerText = '⚠️ UYARI (3/5): Koltuğunuz ağır hasar aldı! Değiştirmeniz veya yeşil tamir kiti almanız gerekiyor!';
+            } else {
+                warnBanner.classList.add('hidden');
+            }
+        }
+
+        // Turbo Gauge
+        const turboBar = document.getElementById('turbo-bar');
+        const turboText = document.getElementById('turbo-text');
+        if (turboBar) turboBar.style.width = `${Math.round(state.turboCharge)}%`;
+        if (turboText) turboText.innerText = `${Math.round(state.turboCharge)}%`;
+
+        // Combo Streak
         const streakBadge = document.getElementById('hud-streak');
-
-        if (intText) {
-            intText.innerText = `${intVal}%`;
-            intText.className = `text-[10px] font-tech font-bold ${
-                intVal > 60 ? 'text-emerald-400' : intVal > 30 ? 'text-amber-400' : 'text-rose-400 animate-pulse'
-            }`;
-        }
-        if (intBar) {
-            intBar.style.width = `${intVal}%`;
-            intBar.className = `h-full transition-all duration-150 ${
-                intVal > 60
-                    ? 'bg-gradient-to-r from-emerald-500 to-cyan-400'
-                    : intVal > 30
-                    ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
-                    : 'bg-gradient-to-r from-rose-600 to-red-400'
-            }`;
-        }
-
-        if (fatText) {
-            fatText.innerText = `${fatVal}%`;
-            fatText.className = `text-[10px] font-tech font-bold ${
-                fatVal < 45 ? 'text-sky-400' : fatVal < 75 ? 'text-amber-400' : 'text-rose-400 animate-pulse'
-            }`;
-        }
-        if (fatBar) {
-            fatBar.style.width = `${fatVal}%`;
-            fatBar.className = `h-full transition-all duration-150 ${
-                fatVal < 45
-                    ? 'bg-gradient-to-r from-sky-500 to-cyan-400'
-                    : fatVal < 75
-                    ? 'bg-gradient-to-r from-amber-500 to-orange-400'
-                    : 'bg-gradient-to-r from-rose-600 to-pink-500'
-            }`;
-        }
-
         if (streakBadge) {
             streakBadge.innerText = `x${state.cleanStreak}`;
             streakBadge.className = `text-xs font-tech font-bold ${
                 state.cleanStreak >= 3 ? 'text-amber-300' : 'text-slate-300'
             }`;
         }
+
+        seatSystem.setDamageVisual(state.integrity, state.currentStage);
     }
 
-    function triggerTestFailure(reasonType) {
+    function triggerGameOver() {
         if (state.failedOpen || state.quizOpen || state.freeDriveMode || state.showroomMode) return;
         state.failedOpen = true;
         state.carSpeed = 0;
         keys.up = false;
-        window.SeatEvo.AudioEngine?.playError();
+        keys.turbo = false;
+        window.SeatEvo.AudioEngine?.playGameOver();
 
         const info = STAGES[state.currentStage];
-        const titleEl = document.getElementById('fail-title');
-        const reasonEl = document.getElementById('fail-reason');
-        const upgradeBtn = document.getElementById('btn-fail-upgrade');
-
-        if (titleEl) {
-            titleEl.innerText =
-                reasonType === 'integrity'
-                    ? 'KOLTUK YAPISAL BÜTÜNLÜĞÜ KAYBEDİLDİ!'
-                    : 'ISO 2631 SÜRÜCÜ YORGUNLUK LİMİTİ AŞILDI!';
-        }
-        if (reasonEl) {
-            reasonEl.innerText = reasonType === 'integrity' ? info.failMsgIntegrity : info.failMsgFatigue;
-        }
+        document.getElementById('fail-title').innerText = 'GAME OVER — KOLTUĞUNUZ DEĞİŞTİRİLMELİ!';
+        document.getElementById('fail-reason').innerText =
+            `5 kez engele çarptın! "${info.shortName}" bu zorlu yola dayanamadı ve yapısal hasar gördü. Yeni koltuğun kilidini açabilmek için bu etabı 5 çarpmaya ulaşmadan tamamlamalısın!`;
         document.getElementById('fail-stat-stage').innerText = `STEP ${state.currentStage} (${info.shortName})`;
-        document.getElementById('fail-stat-crashes').innerText = `${state.stageStats[state.currentStage].crashes} Darbe`;
-        document.getElementById('fail-stat-rms').innerText = `${state.stageStats[state.currentStage].maxRms.toFixed(1)} m/s²`;
-
-        if (upgradeBtn) {
-            if (state.currentStage < 4) {
-                const nextTitle = STAGES[state.currentStage + 1].shortName;
-                upgradeBtn.innerText = `⚡ ÜST TEKNOLOJİYE GEÇ (STEP ${state.currentStage + 1}: ${nextTitle.toUpperCase()})`;
-                upgradeBtn.classList.remove('hidden');
-            } else {
-                upgradeBtn.classList.add('hidden');
-            }
-        }
+        document.getElementById('fail-stat-crashes').innerText = `5 / ${CONFIG.MAX_CRASHES} Çarpma`;
+        document.getElementById('fail-stat-rms').innerText = `${state.score} Puan`;
 
         document.getElementById('fail-modal').classList.add('active-modal');
     }
@@ -225,12 +257,6 @@
         document.getElementById('fail-modal').classList.remove('active-modal');
         state.failedOpen = false;
         applyStage(state.currentStage);
-    }
-
-    function upgradeFromFailure() {
-        document.getElementById('fail-modal').classList.remove('active-modal');
-        state.failedOpen = false;
-        applyStage(Math.min(4, state.currentStage + 1));
     }
 
     // =========================================================================
@@ -253,18 +279,18 @@
         activeCvMarkers = [];
 
         if (stageIdx === 1) {
-            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0, 1.16, 0), '⚠️ ECE R17: UNPROTECTED STOOL', 'cv-nok', 'stool-warn');
+            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0, 1.16, 0), '⚠️ TABURE: KORUMASIZ', 'cv-nok', 'stool-warn');
         } else if (stageIdx === 2) {
-            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(-0.38, 1.18, 0.22), 'SHM-1 WELD: OK 99.6%', '', 'w1');
-            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0.38, 1.18, 0.22), 'SHM-2 WELD: OK 99.4%', '', 'w2');
-            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(-0.38, 0.56, 0.14), 'SHM-3 WELD: OK 99.5%', '', 'w3');
-            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0.38, 0.56, 0.14), 'SHM-4 WELD: OK 99.5%', '', 'w4-target');
+            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(-0.38, 1.18, 0.22), 'KAYNAK-1: OK', '', 'w1');
+            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0.38, 1.18, 0.22), 'KAYNAK-2: OK', '', 'w2');
+            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(-0.38, 0.56, 0.14), 'KAYNAK-3: OK', '', 'w3');
+            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0.38, 0.56, 0.14), 'KAYNAK-4: OK', '', 'w4-target');
         } else if (stageIdx === 3) {
-            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0, 1.5, 0.22), '✓ STAMP OCR: VERIFIED 98.9%', '', 'stamp');
-            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0, 0.84, 0.22), 'PRESSURE MAP: 32 kPa', 'cv-info', 'foam-map');
+            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0, 1.5, 0.22), '✓ BAŞLIK OCR: ONAYLI', '', 'stamp');
+            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0, 0.84, 0.22), 'BASINÇ: 32 kPa', 'cv-info', 'foam-map');
         } else if (stageIdx === 4) {
-            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0, 1.5, 0.22), 'ACTIVE BOLSTER: STANDBY', 'cv-info', 'bio-ai');
-            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0, 0.78, 0.22), 'THERMAL AI: 22°C', 'cv-info', 'thermal-ai');
+            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0, 1.5, 0.22), 'AKTİF YAN DESTEK', 'cv-info', 'bio-ai');
+            addCvMarker(scn.leftSeatAnchor, new THREE.Vector3(0, 0.78, 0.22), 'ISITMA: 22°C', 'cv-info', 'thermal-ai');
         }
     }
 
@@ -292,14 +318,14 @@
     }
 
     // =========================================================================
-    // 5. ROAD CURVE MATH & STAGE MANAGEMENT
+    // 5. ROAD CURVE MATH & STAGE MANAGEMENT (WITH LOCKED PROGRESSION!)
     // =========================================================================
     function getRoadCurveOffset(zWorld) {
         const distAhead = Math.max(0, -zWorld);
         return Math.sin(distAhead * 0.027 + state.curvePhase) * (distAhead * 0.082);
     }
 
-    function showTransitionBanner(titleText, subtitle = 'YENİ AŞAMA & AI MODÜLÜ AKTİF') {
+    function showTransitionBanner(titleText, subtitle = 'YENİ KOLTUK KİLİDİ AÇILDI!') {
         const banner = document.getElementById('stage-transition-banner');
         document.getElementById('banner-sub').innerText = subtitle;
         document.getElementById('banner-title').innerText = titleText;
@@ -323,22 +349,42 @@
         setTimeout(() => flash.classList.remove('flash-active'), 180);
     }
 
-    function resetObstaclesAhead() {
+    function resetRoadEntities() {
         scn.obstacles.forEach((obs, i) => {
-            const laneX = i % 2 === 0 ? -1.85 : 1.85;
+            const laneX = i % 2 === 0 ? -1.9 : 1.9;
             obs.position.set(laneX, 0, -36 - i * 34);
             obs.userData.laneX = laneX;
             obs.userData.passed = false;
         });
+        if (scn.pickups) {
+            scn.pickups.forEach((p, i) => {
+                const laneX = i === 2 ? 0 : i === 0 ? 1.8 : -1.8;
+                p.position.set(laneX, 0.62, -52 - i * 48);
+                p.userData.laneX = laneX;
+                p.userData.collected = false;
+                p.visible = true;
+            });
+        }
+    }
+
+    function selectStageByUser(idx) {
+        if (!state.freeDriveMode && idx > state.unlockedStage) {
+            window.SeatEvo.AudioEngine?.playError();
+            showFloatingToast(`🔒 STEP ${idx} KİLİTLİ! Önce Step ${state.unlockedStage} etabını tamamla!`, 'warn');
+            return;
+        }
+        applyStage(idx);
     }
 
     function applyStage(idx, silent = false) {
         const stageNum = Math.max(1, Math.min(4, idx));
         state.currentStage = stageNum;
         state.distanceDriven = 0;
+        state.stageCrashes = 0;
         state.integrity = 100;
         state.fatigue = 0;
         state.cleanStreak = 0;
+        state.turboCharge = 100;
         state.quizOpen = false;
         state.failedOpen = false;
         state.vipActive = false;
@@ -365,7 +411,7 @@
         scn.scene.fog.color.setHex(info.fogColor);
         scn.groundMat.color.setHex(info.groundColor);
         scn.setObstacleVariant(stageNum);
-        resetObstaclesAhead();
+        resetRoadEntities();
 
         const isNight = (stageNum === 4);
         scn.rainSystem.visible = isNight;
@@ -385,48 +431,47 @@
             seatSystem.refs.nokCornerSphere.material = seatSystem.refs.weldOkMat;
         }
 
-        document.getElementById('stage2-ai-fix').classList.add('hidden');
-        document.getElementById('stage4-controls').classList.toggle('hidden', stageNum !== 4);
-        document.getElementById('drive-mode-bar').classList.toggle('hidden', stageNum !== 4 && !state.freeDriveMode);
+        document.getElementById('stage2-ai-fix')?.classList.add('hidden');
+        document.getElementById('stage4-controls')?.classList.toggle('hidden', stageNum !== 4);
+        document.getElementById('drive-mode-bar')?.classList.toggle('hidden', stageNum !== 4 && !state.freeDriveMode);
 
-        document.getElementById('left-step-label').innerText = info.stepLabel;
-        document.getElementById('left-title').innerText = info.title;
-        document.getElementById('left-env-name').innerText = info.environmentName;
-        document.getElementById('ai-module-badge').innerText = info.aiBadge;
-        document.getElementById('ai-live-log').innerHTML = info.aiDefaultLog;
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+        const setHtml = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
 
-        const shakeBadge = document.getElementById('seat-shake-badge');
-        shakeBadge.innerText = info.shakeText;
-        shakeBadge.className = `text-[9.5px] font-tech font-bold ${info.shakeColor}`;
+        setTxt('left-step-label', `STEP ${stageNum} / 4`);
+        setTxt('left-title', info.shortName);
+        setHtml('ai-live-log', info.aiDefaultLog);
+        setTxt('hud-safety', `${info.safety}%`);
+        setTxt('hud-comfort', `${info.comfort}%`);
+        setTxt('hud-highscore', state.highScore);
 
-        document.getElementById('hud-stage-num').innerText = `${stageNum} / 4`;
-        document.getElementById('hud-safety').innerText = `${info.safety}%`;
-        document.getElementById('hud-comfort').innerText = `${info.comfort}%`;
+        setTxt('mission-badge', state.freeDriveMode
+            ? `SERBEST SÜRÜŞ • STEP ${stageNum}`
+            : `ETAP ${stageNum}: ${info.shortName.toUpperCase()}`);
+        setTxt('mission-desc', state.freeDriveMode
+            ? 'Serbest Sürüş: Tüm koltuklar açık! Turbo [SPACE] ve yıldızları topla.'
+            : stageNum === 1
+            ? '5 çarpma olmadan 140m ilerle! Yıldızları topla, engellerden kaç!'
+            : stageNum === 2
+            ? 'Toprak yolda 165m sür • Darbe alırsan [R] ile kaynak kalibre et!'
+            : stageNum === 3
+            ? 'Dağ virajlarında 190m ilerle • Yeşil tamir kitleri can yeniler!'
+            : 'Final Etabı: Gece fırtınasında 220m sür ve oyunu tamamla!');
 
-        document.getElementById('mission-badge').innerText = state.freeDriveMode
-            ? `SERBEST TEST • STEP ${stageNum}`
-            : `STEP ${stageNum} SERTİFİKASYON HEDEFİ`;
-        document.getElementById('mission-desc').innerText = state.freeDriveMode
-            ? 'Serbest Test Modu: Kendi tasarladığın koltuğu, sürüş modlarını ve 360° incelemeyi sınırsız test et!'
-            : info.missionText;
-
-        document.querySelectorAll('.stage-btn').forEach(btn => {
-            btn.classList.toggle('active-stage', parseInt(btn.dataset.stage, 10) === stageNum);
-        });
-
+        updateStageButtonsUI();
         updateVipButtonUI();
-        updateVitalGaugesUI();
+        updateGameVitalsUI();
         updateMissionUI();
         setupCvMarkersForStage(stageNum);
 
         if (!silent) {
-            showTransitionBanner(`STEP ${stageNum}: ${info.title.toUpperCase()}`);
+            showTransitionBanner(`STEP ${stageNum}: ${info.shortName.toUpperCase()}`, stageNum === 1 ? 'YARIŞ BAŞLIYOR!' : 'YENİ KOLTUK KİLİDİ AÇILDI!');
             window.SeatEvo.AudioEngine?.playStageUpgrade();
         }
     }
 
     // =========================================================================
-    // 6. INTERACTIVE FEATURES (SHM, VIP, Drive Modes, Cameras, X-Ray, Configurator)
+    // 6. INTERACTIVE FEATURES (SHM, VIP, Drive Modes, Cameras, X-Ray)
     // =========================================================================
     function triggerWeldNokAnomaly() {
         if (state.currentStage !== 2 || state.weldNokState) return;
@@ -437,11 +482,9 @@
         const w4El = document.getElementById('cv-w4-target');
         if (w4El) {
             w4El.className = 'cv-box cv-nok';
-            w4El.innerText = '⚠️ SHM-4: STRAIN BLEED!';
+            w4El.innerText = '⚠️ KAYNAK-4: KALİBRE ET [R]';
         }
-        document.getElementById('ai-live-log').innerHTML =
-            "🚨 <b class='text-rose-400'>OSB SHM Alarmı:</b> Darbe gerinim sapması oluşturdu! <b>[R]</b> ile kalibre etmezsen karkas bütünlüğü azalmaya devam eder!";
-        document.getElementById('stage2-ai-fix').classList.remove('hidden');
+        document.getElementById('stage2-ai-fix')?.classList.remove('hidden');
     }
 
     function recalibrateWeld() {
@@ -453,16 +496,11 @@
         const w4El = document.getElementById('cv-w4-target');
         if (w4El) {
             w4El.className = 'cv-box';
-            w4El.innerText = 'SHM-4 WELD: OK 99.8% (CALIBRATED)';
+            w4El.innerText = 'KAYNAK-4: OK (ONARILDI)';
         }
-        document.getElementById('stage2-ai-fix').classList.add('hidden');
-        document.getElementById('ai-live-log').innerHTML =
-            "✅ <b class='text-emerald-400'>SHM Kalibrasyon Tamam:</b> Gergi torku dengelendi, bütünlük sızıntısı durduruldu (+50 Puan).";
-        state.score += 50;
-        state.integrity = Math.min(100, state.integrity + 12);
-        document.getElementById('hud-score').innerText = state.score;
-        updateVitalGaugesUI();
-        showFloatingToast('🔧 SHM KALİBRE EDİLDİ (+50 Puan, +12% Bütünlük)', 'good');
+        document.getElementById('stage2-ai-fix')?.classList.add('hidden');
+        addScore(50);
+        showFloatingToast('🔧 KAYNAK KALİBRE EDİLDİ (+50 Puan)', 'good');
         window.SeatEvo.AudioEngine?.playCalibration();
     }
 
@@ -478,11 +516,6 @@
         document.querySelectorAll('.drive-mode-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.mode === modeId);
         });
-
-        if (state.currentStage === 4) {
-            document.getElementById('ai-live-log').innerHTML =
-                `⚡ <b class='text-cyan-300'>${mode.label} Modu Aktif:</b> ${mode.desc}`;
-        }
         window.SeatEvo.AudioEngine?.playUiClick();
     }
 
@@ -490,11 +523,11 @@
         const btn = document.getElementById('btn-vip-toggle');
         if (!btn) return;
         if (state.vipActive) {
-            btn.innerHTML = '✅ 37°C Termal & Aktif Yan Destek AKTİF';
-            btn.className = 'w-full py-1.5 px-2.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-bold transition';
+            btn.innerHTML = '✅ 37°C Isıtma & Yan Destek AKTİF';
+            btn.className = 'w-full py-1.5 px-2 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-bold transition';
         } else {
-            btn.innerHTML = '🔥 37°C Isıtma & Ambiyansı Aç [H]';
-            btn.className = 'w-full py-1.5 px-2.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold transition';
+            btn.innerHTML = '🔥 37°C Isıtma & Ambiyans [H]';
+            btn.className = 'w-full py-1.5 px-2 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold transition';
         }
     }
 
@@ -510,17 +543,15 @@
         if (state.vipActive) {
             if (thermalMarker) {
                 thermalMarker.className = 'cv-box cv-warm';
-                thermalMarker.innerText = '🔥 THERMAL AI: RAMPING -> 37°C';
+                thermalMarker.innerText = '🔥 ISITMA: 37°C AKTİF';
             }
             if (bioMarker) {
                 bioMarker.className = 'cv-box';
-                bioMarker.innerText = 'ACTIVE BOLSTER: LOCKED';
+                bioMarker.innerText = 'YAN DESTEK: KİLİTLİ';
             }
             if (triggeredByAi) {
-                document.getElementById('ai-live-log').innerHTML =
-                    "🤖 <b class='text-emerald-300'>Otonom AI Müdahalesi:</b> Dış sıcaklık 8°C altına düştü! <b>Pnömatik yan destekler kilitlendi, 37°C ısıtma açıldı.</b>";
                 showAutonomousAiPopup(
-                    'Dış sıcaklık 8°C altına düştü ve fırtına başladı! Pnömatik yan destekler fiziksel olarak kilitlendi, 37°C Karbon-Fiber Isıtma ve Adaptif Ambiyans devreye alındı!'
+                    'Gece fırtınası ve soğuk hava algılandı! Aktif yan destekler kilitlendi, 37°C Isıtma ve Ambiyans otomatik açıldı!'
                 );
                 window.SeatEvo.AudioEngine?.playAiAlert();
             } else {
@@ -529,11 +560,11 @@
         } else {
             if (thermalMarker) {
                 thermalMarker.className = 'cv-box cv-info';
-                thermalMarker.innerText = `THERMAL AI: STANDBY (${Math.round(state.seatTemp)}°C)`;
+                thermalMarker.innerText = `ISITMA: ${Math.round(state.seatTemp)}°C`;
             }
             if (bioMarker) {
                 bioMarker.className = 'cv-box cv-info';
-                bioMarker.innerText = 'ACTIVE BOLSTER: STANDBY';
+                bioMarker.innerText = 'YAN DESTEK: HAZIR';
             }
             window.SeatEvo.AudioEngine?.playUiClick();
         }
@@ -549,8 +580,8 @@
         state.cameraMode = mode;
 
         const labels = {
-            cockpit: 'Kokpit Sürüş',
-            orbit: '360° İnceleme',
+            cockpit: 'Kokpit',
+            orbit: '360° Lab',
             front: 'Ön Kabin'
         };
 
@@ -561,9 +592,8 @@
         const hint = document.getElementById('orbit-hint');
         if (hint) hint.classList.toggle('visible', mode === 'orbit');
 
-        document.querySelectorAll('.cam-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.cam === mode);
-        });
+        const camLabelEl = document.getElementById('dock-cam-label');
+        if (camLabelEl) camLabelEl.innerText = labels[mode];
 
         window.SeatEvo.AudioEngine?.playUiClick();
         return labels[mode];
@@ -573,10 +603,7 @@
         state.xrayEnabled = !state.xrayEnabled;
         seatSystem.setXRayMode(state.xrayEnabled);
         document.body.classList.toggle('xray-mode', state.xrayEnabled);
-
-        const btn = document.getElementById('btn-xray-toggle');
-        if (btn) btn.classList.toggle('active', state.xrayEnabled);
-
+        document.getElementById('btn-xray-toggle')?.classList.toggle('active', state.xrayEnabled);
         window.SeatEvo.AudioEngine?.playCalibration();
         return state.xrayEnabled;
     }
@@ -585,18 +612,16 @@
         state.visionEnabled = !state.visionEnabled;
         const txt = document.getElementById('vision-status-text');
         if (txt) {
-            txt.innerText = state.visionEnabled ? 'Vision: Açık' : 'Vision: Kapalı';
-            txt.className = state.visionEnabled ? 'text-emerald-400 font-semibold' : 'text-slate-500 font-semibold';
+            txt.innerText = state.visionEnabled ? 'Etiket' : 'Gizli';
+            txt.className = state.visionEnabled ? 'text-emerald-400' : 'text-slate-500';
         }
         window.SeatEvo.AudioEngine?.playUiClick();
     }
 
     function toggleTelemetryDock() {
         state.telemetryOpen = !state.telemetryOpen;
-        const dock = document.getElementById('telemetry-dock');
-        if (dock) dock.classList.toggle('dock-hidden', !state.telemetryOpen);
-        const btn = document.getElementById('btn-telemetry-toggle');
-        if (btn) btn.classList.toggle('active', state.telemetryOpen);
+        document.getElementById('telemetry-dock')?.classList.toggle('dock-hidden', !state.telemetryOpen);
+        document.getElementById('btn-telemetry-toggle')?.classList.toggle('active', state.telemetryOpen);
         window.SeatEvo.AudioEngine?.playUiClick();
         return state.telemetryOpen;
     }
@@ -605,14 +630,14 @@
         const muted = window.SeatEvo.AudioEngine.toggleMute();
         const btn = document.getElementById('btn-audio-toggle');
         if (btn) {
-            btn.innerText = muted ? '🔇 SES' : '🔊 SES';
+            btn.innerHTML = muted ? '🔇' : '🔊';
             btn.classList.toggle('active', !muted);
         }
         return muted;
     }
 
     // =========================================================================
-    // 7. INITIALIZE 3D SHOWROOM CONFIGURATOR CALLBACKS
+    // 7. 3D SHOWROOM CONFIGURATOR CALLBACKS
     // =========================================================================
     window.SeatEvo.Configurator.init({
         onOpen: (fromStart, stageNum) => {
@@ -622,7 +647,7 @@
                 document.getElementById('start-screen').classList.add('hidden-screen');
                 document.getElementById('game-hud').classList.add('active-hud');
             }
-            document.getElementById('fail-modal').classList.remove('active-modal');
+            document.getElementById('fail-modal')?.classList.remove('active-modal');
             state.failedOpen = false;
             state.showroomMode = true;
             state.carSpeed = 0;
@@ -631,9 +656,9 @@
             if (state.currentStage !== stageNum) {
                 applyStage(stageNum, true);
             }
-            orbit.yaw = 2.55; // Show the front-3/4 luxury angle of the seat!
-            orbit.pitch = 0.26;
-            orbit.radius = 2.05;
+            orbit.yaw = 2.32;
+            orbit.pitch = 0.24;
+            orbit.radius = 2.68;
             setCameraMode('orbit');
         },
         onClose: () => {
@@ -655,7 +680,6 @@
             scn.ambientStrips.visible = cfg.stageNum === 4;
             scn.cabinRimLight.color.setHex(cfg.pipingHex);
 
-            // Preview thermal coils & active bolster clamping in showroom!
             if (cfg.stageNum === 4) {
                 seatSystem.refs.heatCoilMat.color.copy(cfg.thermalOn ? colorWarmHeat : colorColdHeat);
                 const squeeze = cfg.bolsterOn ? 0.045 : 0;
@@ -672,20 +696,21 @@
         onTestDrive: ({ stageNum, addons, quote }) => {
             state.customAddons = { ...addons };
             state.showroomMode = false;
+            state.unlockedStage = Math.max(state.unlockedStage, stageNum);
             applyStage(stageNum);
             setCameraMode('cockpit');
             if (stageNum === 4 && addons.thermal) {
                 toggleVipFeatures(false);
             }
             showTransitionBanner(
-                `ÖZEL TASARIM PİSTTE: ${quote.tier.name.toUpperCase()}`,
-                `${quote.upholstery.name.toUpperCase()} • ${quote.totalWeightKg} KG • $${quote.unitNetUsd}`
+                `ÖZEL KOLTUK PİSTTE: ${quote.tier.name.toUpperCase()}`,
+                `${quote.upholstery.name.toUpperCase()} • ${quote.totalWeightKg} KG`
             );
         }
     });
 
     // =========================================================================
-    // 8. MISSION, QUIZ & FINAL OEM CERTIFICATE MODAL
+    // 8. MISSION, QUIZ & VICTORY REPORT MODAL
     // =========================================================================
     function updateMissionUI() {
         const target = STAGES[state.currentStage].targetDist;
@@ -707,6 +732,7 @@
     function openStageQuiz() {
         state.quizOpen = true;
         keys.up = false;
+        keys.turbo = false;
         const quizData = STAGES[state.currentStage].quiz;
         document.getElementById('quiz-question').innerText = quizData.q;
         document.getElementById('quiz-feedback').classList.add('hidden');
@@ -732,15 +758,16 @@
 
         if (opt.correct) {
             fb.className = 'p-3 rounded-xl text-xs font-semibold bg-emerald-500/20 border border-emerald-400/50 text-emerald-200';
-            state.score += 250;
-            document.getElementById('hud-score').innerText = state.score;
+            addScore(250);
             window.SeatEvo.AudioEngine?.playAiAlert();
 
             setTimeout(() => {
                 document.getElementById('quiz-modal').classList.remove('active-modal');
                 if (state.currentStage < 4) {
+                    state.unlockedStage = Math.max(state.unlockedStage, state.currentStage + 1);
                     applyStage(state.currentStage + 1);
                 } else {
+                    state.unlockedStage = 4;
                     openFinalReportModal();
                 }
             }, 900);
@@ -755,31 +782,26 @@
         const s1Rms = state.stageStats[1].maxRms || STAGES[1].baseRms;
         const s4Rms = state.stageStats[4].maxRms || STAGES[4].baseRms;
         const reductionPct = Math.max(85, Math.min(96, Math.round((1 - s4Rms / Math.max(1, s1Rms)) * 100)));
-        const grade = state.crashCount <= 2 ? 'S+' : state.crashCount <= 5 ? 'A' : 'B+';
+        const grade = state.crashCount <= 2 ? 'S+' : state.crashCount <= 6 ? 'A' : 'B+';
 
         document.getElementById('report-score').innerText = `${state.score} PUAN`;
         document.getElementById('report-grade').innerText = grade;
         document.getElementById('report-reduction').innerText = `%${reductionPct}`;
         document.getElementById('report-distance').innerText = `${Math.floor(state.totalDistance)} m`;
-        document.getElementById('report-crashes').innerText = `${state.crashCount} Darbe (En İyi Seri: x${state.bestStreak})`;
+        document.getElementById('report-crashes').innerText = `${state.crashCount} Çarpma • En İyi Seri: x${state.bestStreak}`;
 
         document.getElementById('report-modal').classList.add('active-modal');
     }
 
     function downloadEngineeringReport() {
         const payload = {
-            project: 'Seat Evo Pro — OEM Certification & Automotive Seating Simulation',
+            project: 'Seat Evo Pro — Oyun & Koltuk Mühendisliği Raporu',
             timestamp: new Date().toISOString(),
-            totalScore: state.score,
+            score: state.score,
+            highScore: state.highScore,
             bestCleanStreak: state.bestStreak,
             totalDistanceMeters: Math.floor(state.totalDistance),
-            totalImpacts: state.crashCount,
-            iso2631VibrationBenchmark: {
-                stage1WoodenStoolRms: Number((state.stageStats[1].maxRms || STAGES[1].baseRms).toFixed(2)),
-                stage2MetalFrameRms: Number((state.stageStats[2].maxRms || STAGES[2].baseRms).toFixed(2)),
-                stage3PuFoamRms: Number((state.stageStats[3].maxRms || STAGES[3].baseRms).toFixed(2)),
-                stage4VipCabinRms: Number((state.stageStats[4].maxRms || STAGES[4].baseRms).toFixed(2))
-            },
+            totalCrashes: state.crashCount,
             showroomConfiguration: window.SeatEvo.Configurator.computeQuote(),
             stageTelemetry: state.stageStats
         };
@@ -787,7 +809,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `seat-evo-oem-certificate-${Date.now()}.json`;
+        a.download = `seat-evo-rapor-${Date.now()}.json`;
         a.click();
         URL.revokeObjectURL(url);
         window.SeatEvo.AudioEngine?.playUiClick();
@@ -795,11 +817,12 @@
 
     function enterFreeDriveMode() {
         state.freeDriveMode = true;
+        state.unlockedStage = 4;
         state.quizOpen = false;
         document.getElementById('report-modal').classList.remove('active-modal');
         document.getElementById('drive-mode-bar').classList.remove('hidden');
         applyStage(4);
-        showTransitionBanner('SERBEST MÜHENDİSLİK MODU', 'TÜM KAMERALAR & KONFİGÜRATÖR AÇIK');
+        showTransitionBanner('SERBEST SÜRÜŞ MODU AÇILDI', 'TÜM KOLTUKLAR & ÖZELLİKLER SERBEST!');
     }
 
     function restartSimulation() {
@@ -810,7 +833,8 @@
         state.crashCount = 0;
         state.totalDistance = 0;
         state.bestStreak = 0;
-        document.getElementById('hud-score').innerText = '0';
+        state.unlockedStage = 1;
+        addScore(0);
         document.getElementById('report-modal').classList.remove('active-modal');
         document.getElementById('fail-modal').classList.remove('active-modal');
         applyStage(1);
@@ -826,7 +850,7 @@
     }
 
     // =========================================================================
-    // 9. INPUT LISTENERS (KEYBOARD + 360° ORBIT MOUSE DRAG / WHEEL)
+    // 9. INPUT LISTENERS (WASD + SPACE/SHIFT TURBO + SHORTCUTS + 360° ORBIT)
     // =========================================================================
     window.addEventListener('keydown', e => {
         if (document.activeElement && (document.activeElement.id === 'ai-chat-input' || document.activeElement.tagName === 'INPUT')) return;
@@ -835,6 +859,10 @@
         if (k === 's' || e.key === 'ArrowDown') keys.down = true;
         if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
         if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
+        if (e.code === 'Space' || k === 'shift') {
+            if (state.started && !state.quizOpen && !state.failedOpen) e.preventDefault();
+            keys.turbo = true;
+        }
         if (k === 'h' && state.currentStage === 4) toggleVipFeatures(false);
         if (k === 'v') toggleVisionOverlay();
         if (k === 'c' && state.started) setCameraMode();
@@ -851,6 +879,7 @@
         if (k === 's' || e.key === 'ArrowDown') keys.down = false;
         if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
         if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
+        if (e.code === 'Space' || k === 'shift') keys.turbo = false;
     });
 
     container.addEventListener('mousedown', e => {
@@ -886,7 +915,6 @@
         scn.renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // Connect Chatbot with live driving telemetry AND showroom configurator state!
     window.SeatEvo.Chatbot.init(
         () => ({
             ...state,
@@ -896,6 +924,7 @@
             if (action === 'toggleXRay') return toggleXRayMode();
             if (action === 'setCamera') return setCameraMode(arg);
             if (action === 'setStage') {
+                state.unlockedStage = Math.max(state.unlockedStage, arg);
                 applyStage(arg);
                 return arg;
             }
@@ -933,7 +962,8 @@
 
     window.SeatEvoApp = {
         startGame,
-        applyStage,
+        applyStage: selectStageByUser,
+        forceApplyStage: applyStage,
         recalibrateWeld,
         toggleVipFeatures,
         toggleVisionOverlay,
@@ -943,7 +973,6 @@
         setCameraMode,
         setDriveMode,
         retryCurrentStage,
-        upgradeFromFailure,
         downloadEngineeringReport,
         enterFreeDriveMode,
         restartSimulation,
@@ -952,7 +981,7 @@
     };
 
     // =========================================================================
-    // 10. FRAME-RATE INDEPENDENT MAIN LOOP (THREE.Clock deltaTime)
+    // 10. FRAME-RATE INDEPENDENT MAIN LOOP
     // =========================================================================
     const threeClock = new THREE.Clock();
     let elapsed = 0;
@@ -975,13 +1004,28 @@
 
         const stageInfo = STAGES[state.currentStage];
         const driveCfg = DRIVE_MODES[state.driveMode];
-        const maxSpeed = CONFIG.MAX_SPEED_UNITS * (state.currentStage === 4 ? driveCfg.speedMultiplier : 1.0);
         const canDrive = state.started && !state.quizOpen && !state.failedOpen && !state.showroomMode;
+
+        // Turbo Boost Logic
+        state.turboActive = canDrive && keys.up && keys.turbo && state.turboCharge > 2;
+        if (state.turboActive) {
+            state.turboCharge = Math.max(0, state.turboCharge - dt * 36);
+        } else {
+            state.turboCharge = Math.min(100, state.turboCharge + dt * 9);
+        }
+        const turboBar = document.getElementById('turbo-bar');
+        const turboText = document.getElementById('turbo-text');
+        if (turboBar) turboBar.style.width = `${Math.round(state.turboCharge)}%`;
+        if (turboText) turboText.innerText = `${Math.round(state.turboCharge)}%`;
+
+        const baseMax = CONFIG.MAX_SPEED_UNITS * (state.currentStage === 4 ? driveCfg.speedMultiplier : 1.0);
+        const maxSpeed = state.turboActive ? baseMax * CONFIG.TURBO_SPEED_MULTIPLIER : baseMax;
 
         // 1) Acceleration / Braking
         state.prevSpeed = state.carSpeed;
         if (keys.up && canDrive) {
-            state.carSpeed = Math.min(state.carSpeed + dt * 0.95, maxSpeed);
+            const accel = state.turboActive ? 1.85 : 0.95;
+            state.carSpeed = Math.min(state.carSpeed + dt * accel, maxSpeed);
         } else if (keys.down || !canDrive) {
             state.carSpeed = Math.max(state.carSpeed - dt * 2.1, 0);
         } else {
@@ -1007,17 +1051,17 @@
         }
         posAttr.needsUpdate = true;
 
-        // 3) Steering & Shoulder Off-Road Penalty
+        // 3) Steering
         let targetSteerRot = 0;
         if (state.carSpeed > 0.04) {
             state.carSteerX -= currentCurveSlope * state.carSpeed * dt * 2.5;
         }
         if (keys.left && state.carSpeed > 0.02 && canDrive) {
-            state.carSteerX -= dt * 4.5;
+            state.carSteerX -= dt * 4.7;
             targetSteerRot = 0.48;
         }
         if (keys.right && state.carSpeed > 0.02 && canDrive) {
-            state.carSteerX += dt * 4.5;
+            state.carSteerX += dt * 4.7;
             targetSteerRot = -0.48;
         }
         state.carSteerX = Math.max(-4.5, Math.min(4.5, state.carSteerX));
@@ -1031,36 +1075,7 @@
         const targetLatG = (currentCurveSlope * 1.15 + steerInputG) * speedRatio;
         state.latG += (targetLatG - state.latG) * Math.min(1, dt * 7);
 
-        // 4) Continuous Certification Physics (Fatigue & Uncalibrated SHM Wear!)
-        if (canDrive && state.carSpeed > 0.05) {
-            let fatigueDelta = stageInfo.fatigueRatePerSec * speedRatio * dt;
-            if (isOffRoad) {
-                fatigueDelta += 5.2 * dt;
-                state.integrity = Math.max(0, state.integrity - 3.2 * dt);
-            }
-            if (state.customAddons.massage && state.currentStage >= 3) {
-                fatigueDelta -= 1.2 * dt; // Biometric Massage add-on actively reduces fatigue!
-            }
-            state.fatigue = Math.max(0, Math.min(100, state.fatigue + fatigueDelta));
-
-            // Uncalibrated Stage 2 SHM alarm bleeds structural integrity until fixed with [R]!
-            if (state.currentStage === 2 && state.weldNokState) {
-                state.integrity = Math.max(0, state.integrity - 2.6 * dt);
-            }
-
-            seatSystem.setDamageVisual(state.integrity, state.currentStage);
-            updateVitalGaugesUI();
-
-            if (!state.freeDriveMode) {
-                if (state.integrity <= 0) {
-                    triggerTestFailure('integrity');
-                } else if (state.fatigue >= 100) {
-                    triggerTestFailure('fatigue');
-                }
-            }
-        }
-
-        // 5) Stage 3: PU Foam Bolster Heatmap
+        // 4) Stage 3: PU Foam Bolster Heatmap
         if (state.currentStage === 3 && seatSystem.refs.stage3Bolsters.left && seatSystem.refs.stage3Bolsters.right) {
             const foamMarker = document.getElementById('cv-foam-map');
             const leftMat = seatSystem.refs.stage3Bolsters.left.material;
@@ -1071,21 +1086,21 @@
                 rightMat.color.lerpColors(colorYellowFoam, colorHotBolster, intensity);
                 leftMat.color.copy(colorYellowFoam);
                 const kpa = Math.round(36 + intensity * 56);
-                if (foamMarker) foamMarker.innerText = `PRESSURE: RIGHT BOLSTER ${kpa} kPa`;
+                if (foamMarker) foamMarker.innerText = `SAĞ DESTEK: ${kpa} kPa`;
             } else if (state.latG < -0.14) {
                 const intensity = Math.min(1, -state.latG * 1.4);
                 leftMat.color.lerpColors(colorYellowFoam, colorHotBolster, intensity);
                 rightMat.color.copy(colorYellowFoam);
                 const kpa = Math.round(36 + intensity * 56);
-                if (foamMarker) foamMarker.innerText = `PRESSURE: LEFT BOLSTER ${kpa} kPa`;
+                if (foamMarker) foamMarker.innerText = `SOL DESTEK: ${kpa} kPa`;
             } else {
                 leftMat.color.copy(colorYellowFoam);
                 rightMat.color.copy(colorYellowFoam);
-                if (foamMarker) foamMarker.innerText = 'PRESSURE MAP: BALANCED (32 kPa)';
+                if (foamMarker) foamMarker.innerText = 'BASINÇ: DENGELİ (32 kPa)';
             }
         }
 
-        // 6) Stage 4: Dynamic Night Storm, Thermal Ramp & Physical Bolster Actuation
+        // 5) Stage 4: Dynamic Night Storm, Thermal Ramp & Physical Bolster Actuation
         if (state.currentStage === 4 && !state.showroomMode) {
             const stormProgress = Math.min(1, state.distanceDriven / 75);
             state.outsideTemp = 18 - stormProgress * 14;
@@ -1104,7 +1119,7 @@
 
             const thermalMarker = document.getElementById('cv-thermal-ai');
             if (thermalMarker && state.vipActive) {
-                thermalMarker.innerText = `🔥 THERMAL AI: ${state.seatTemp.toFixed(1)}°C`;
+                thermalMarker.innerText = `🔥 ISITMA: ${state.seatTemp.toFixed(1)}°C`;
             }
 
             const gripFactor = state.vipActive
@@ -1128,7 +1143,7 @@
             }
         }
 
-        // 7) World Motion, Hazard Collisions (REAL DAMAGE!) & Clean Dodge Rewards
+        // 6) World Motion, 5-Crash Game Over Logic, Clean Dodges & Collectible Pickups!
         if (state.carSpeed > 0) {
             const distDelta = state.carSpeed * dt * CONFIG.DISTANCE_RATE;
             state.distanceDriven += distDelta;
@@ -1148,58 +1163,95 @@
                 obj.group.position.x = obj.baseX + getRoadCurveOffset(obj.group.position.z);
             });
 
+            // Collectible Golden Stars & Emerald Repair Kits!
+            if (scn.pickups) {
+                scn.pickups.forEach(p => {
+                    p.position.z += state.carSpeed * dt * 112;
+                    p.position.x = p.userData.laneX + getRoadCurveOffset(p.position.z);
+                    p.rotation.y += dt * 3.2;
+                    p.position.y = 0.65 + Math.sin(elapsed * 4 + p.position.z) * 0.12;
+
+                    if (!p.userData.collected && p.position.z > -1.8 && p.position.z < 1.2) {
+                        const relX = p.position.x - state.carSteerX;
+                        if (Math.abs(relX) < 1.35) {
+                            p.userData.collected = true;
+                            p.visible = false;
+
+                            if (p.userData.type === 'repair') {
+                                addScore(CONFIG.PICKUP_REPAIR_POINTS);
+                                if (state.stageCrashes > 0) {
+                                    state.stageCrashes = Math.max(0, state.stageCrashes - 1);
+                                    updateGameVitalsUI();
+                                    showFloatingToast('🔧 TAMİR KİTİ! +1 Can Yenilendi • +50 Puan', 'good');
+                                } else {
+                                    showFloatingToast('🔧 TAMİR KİTİ! +50 Bonus Puan', 'good');
+                                }
+                                window.SeatEvo.AudioEngine?.playPickup(true);
+                            } else {
+                                state.turboCharge = Math.min(100, state.turboCharge + 35);
+                                addScore(CONFIG.PICKUP_STAR_POINTS);
+                                showFloatingToast('⭐ ALTIN YILDIZ! +75 Puan • +%35 Turbo', 'good');
+                                window.SeatEvo.AudioEngine?.playPickup(false);
+                            }
+                        }
+                    }
+
+                    if (p.position.z > 5) {
+                        p.position.z = -135 - Math.random() * 45;
+                        p.userData.laneX = (Math.random() - 0.5) * 5.6;
+                        p.userData.collected = false;
+                        p.visible = true;
+                    }
+                });
+            }
+
+            // Obstacles — 5 Crashes = GAME OVER!
             scn.obstacles.forEach(obs => {
                 obs.position.z += state.carSpeed * dt * 112;
                 obs.position.x = obs.userData.laneX + getRoadCurveOffset(obs.position.z);
 
-                // Collision check
                 if (!obs.userData.passed && obs.position.z > -1.8 && obs.position.z < 1.2) {
                     const relX = obs.position.x - state.carSteerX;
                     if (Math.abs(relX) < 1.15) {
                         obs.userData.passed = true;
                         state.carSpeed *= 0.42;
                         state.crashCount += 1;
+                        state.stageCrashes += 1;
                         state.stageStats[state.currentStage].crashes += 1;
                         state.cleanStreak = 0;
                         state.impactShake = 0.26;
                         obs.position.z = -132;
 
-                        // Apply real Structural Damage & Fatigue Spike!
-                        const airbagFactor = state.customAddons.airbag ? 0.7 : 1.0;
-                        const dmg = Math.round(stageInfo.damagePerHit * airbagFactor);
-                        const fatHit = Math.round(stageInfo.fatiguePerHit * airbagFactor);
-
-                        state.integrity = Math.max(0, state.integrity - dmg);
-                        state.fatigue = Math.min(100, state.fatigue + fatHit);
-                        state.score = Math.max(0, state.score - CONFIG.CRASH_PENALTY_POINTS);
-                        document.getElementById('hud-score').innerText = state.score;
-
-                        seatSystem.setDamageVisual(state.integrity, state.currentStage);
-                        updateVitalGaugesUI();
+                        addScore(-CONFIG.CRASH_PENALTY_POINTS);
+                        updateGameVitalsUI();
                         triggerImpactFlash();
                         scn.triggerImpactSparks(state.currentStage === 1 ? 0xd97706 : 0xf43f5e);
                         window.SeatEvo.AudioEngine?.playImpact();
 
-                        showFloatingToast(`💥 DARBE! -${dmg}% Bütünlük • +${fatHit}% Yorgunluk • -${CONFIG.CRASH_PENALTY_POINTS} Puan`, 'bad');
+                        if (state.stageCrashes === 3) {
+                            showFloatingToast('⚠️ 3/5 ÇARPMA! Koltuğunuz hasar gördü, değiştirmeniz gerekiyor!', 'warn');
+                        } else if (state.stageCrashes === 4) {
+                            showFloatingToast('🚨 4/5 SON CAN! 1 çarpma daha olursa oyun biter!', 'bad');
+                        } else {
+                            showFloatingToast(`💥 ÇARPMA (${state.stageCrashes}/${CONFIG.MAX_CRASHES}) • -${CONFIG.CRASH_PENALTY_POINTS} Puan`, 'bad');
+                        }
 
                         if (state.currentStage === 2) triggerWeldNokAnomaly();
 
-                        if (!state.freeDriveMode) {
-                            if (state.integrity <= 0) triggerTestFailure('integrity');
-                            else if (state.fatigue >= 100) triggerTestFailure('fatigue');
+                        if (!state.freeDriveMode && state.stageCrashes >= CONFIG.MAX_CRASHES) {
+                            triggerGameOver();
                         }
                     }
                 }
 
-                // Clean Dodge Bonus when passing obstacle without collision!
+                // Clean Dodge Combo Reward!
                 if (!obs.userData.passed && obs.position.z >= 1.5) {
                     obs.userData.passed = true;
                     state.cleanStreak += 1;
                     if (state.cleanStreak > state.bestStreak) state.bestStreak = state.cleanStreak;
-                    const bonus = CONFIG.CLEAN_DODGE_POINTS + Math.min(25, (state.cleanStreak - 1) * 5);
-                    state.score += bonus;
-                    document.getElementById('hud-score').innerText = state.score;
-                    updateVitalGaugesUI();
+                    const bonus = CONFIG.CLEAN_DODGE_POINTS + Math.min(35, (state.cleanStreak - 1) * 5);
+                    addScore(bonus);
+                    updateGameVitalsUI();
                     showFloatingToast(`✓ TEMİZ GEÇİŞ (+${bonus} Puan • Seri x${state.cleanStreak})`, 'good');
                 }
 
@@ -1213,9 +1265,14 @@
             scn.roadLines.forEach(line => (line.position.x = getRoadCurveOffset(line.position.z)));
             scn.envObjects.forEach(obj => (obj.group.position.x = obj.baseX + getRoadCurveOffset(obj.group.position.z)));
             scn.obstacles.forEach(obs => (obs.position.x = obs.userData.laneX + getRoadCurveOffset(obs.position.z)));
+            if (scn.pickups) {
+                scn.pickups.forEach(p => {
+                    p.position.x = p.userData.laneX + getRoadCurveOffset(p.position.z);
+                    p.rotation.y += dt * 2.2;
+                });
+            }
         }
 
-        // Update 3D impact sparks, rain & laser scanner
         scn.updateImpactSparks(dt);
 
         if (scn.rainSystem.visible && state.rainIntensity > 0.02) {
@@ -1237,7 +1294,7 @@
             scn.laserBeam.position.y = 0.85 + Math.sin(elapsed * 3.4) * 0.45;
         }
 
-        // 8) SEAT VIBRATION & CENTRIFUGAL ROLL
+        // 7) SEAT VIBRATION & CENTRIFUGAL ROLL
         const rawWave =
             (Math.sin(elapsed * 26) * 0.55 + Math.cos(elapsed * 43) * 0.35 + Math.sin(elapsed * 13) * 0.25) *
             (0.15 + speedRatio * 0.85) +
@@ -1277,19 +1334,19 @@
         scn.leftSeatAnchor.scale.lerp(targetSeatScale, Math.min(1, dt * 7));
         scn.rightSeatAnchor.scale.lerp(targetSeatScale, Math.min(1, dt * 7));
 
-        // 9) MULTI-CAMERA SMOOTH TRANSITIONS (with subtle showroom auto-turntable when idle!)
+        // 8) CAMERA TRANSITIONS (with dramatic Turbo FOV warp!)
         if (state.cameraMode === 'cockpit') {
             const camShakeY = verticalJolt * (state.currentStage === 1 ? 0.55 : 0.18);
             camTargetPos.set(0, 1.65 + camShakeY, 2.38);
             camLookTarget.set(0, 1.05, -12);
-            const targetFov = 54 + speedRatio * 5.5;
+            const targetFov = 54 + speedRatio * 5.5 + (state.turboActive ? 7.5 : 0);
             if (Math.abs(scn.camera.fov - targetFov) > 0.05) {
-                scn.camera.fov += (targetFov - scn.camera.fov) * Math.min(1, dt * 5);
+                scn.camera.fov += (targetFov - scn.camera.fov) * Math.min(1, dt * 6);
                 scn.camera.updateProjectionMatrix();
             }
         } else if (state.cameraMode === 'orbit') {
             if (state.showroomMode && !orbit.dragging) {
-                orbit.yaw += dt * 0.22; // Gentle showroom turntable rotation!
+                orbit.yaw += dt * 0.22;
             }
             const cx = -0.78;
             const cy = 0.86;
@@ -1301,18 +1358,18 @@
             );
             camLookTarget.set(cx, cy, cz);
         } else if (state.cameraMode === 'front') {
-            camTargetPos.set(0, 1.38, -1.05);
-            camLookTarget.set(0, 0.88, 0.2);
+            camTargetPos.set(0, 1.52, -1.58);
+            camLookTarget.set(0, 0.76, 0.12);
         }
 
         scn.camera.position.lerp(camTargetPos, Math.min(1, dt * 7.5));
         scn.camera.lookAt(camLookTarget);
 
-        // 10) UPDATE TELEMETRY, AUDIO & 3D INFOTAINMENT
+        // 9) TELEMETRY, AUDIO & 3D INFOTAINMENT
         const rmsHud = document.getElementById('hud-rms');
         if (rmsHud) {
             rmsHud.innerText = `${state.currentRms.toFixed(1)} m/s²`;
-            rmsHud.className = `text-xs font-tech font-bold ${
+            rmsHud.className = `text-[11px] font-tech font-bold ${
                 state.currentRms > 4.5 ? 'text-rose-400' : state.currentRms > 2.0 ? 'text-amber-400' : 'text-emerald-400'
             }`;
         }
@@ -1344,16 +1401,16 @@
                 latG: state.latG,
                 seatTemp: Math.round(state.seatTemp),
                 outsideTemp: Math.round(state.outsideTemp),
-                modeLabel: state.showroomMode ? 'STUDIO' : state.currentStage === 4 ? driveCfg.label : `INT ${Math.round(state.integrity)}%`,
-                accentColor: state.integrity < 35 ? '#f43f5e' : '#22d3ee',
-                statusText: state.integrity < 35
-                    ? `WARNING: SEAT INTEGRITY ${Math.round(state.integrity)}%`
+                modeLabel: state.showroomMode ? 'STUDIO' : state.turboActive ? 'TURBO!' : `CAN ${CONFIG.MAX_CRASHES - state.stageCrashes}/5`,
+                accentColor: state.stageCrashes >= 3 ? '#f43f5e' : state.turboActive ? '#facc15' : '#22d3ee',
+                statusText: state.stageCrashes >= 3
+                    ? `UYARI: ${state.stageCrashes}/5 CARPMA - KOLTUK HASARLI!`
                     : state.weldNokState
-                    ? 'ALERT: SHM-4 CALIBRATION REQUIRED [R]'
+                    ? 'KAYNAK KALIBRASYONU GEREKLI [R]'
                     : state.vipActive
-                    ? 'AUTONOMOUS VIP THERMAL & BOLSTERS ACTIVE'
-                    : `${stageInfo.aiBadge} • NOMINAL`,
-                statusColor: state.integrity < 35 || state.weldNokState ? '#fb7185' : '#6ee7b7'
+                    ? 'VIP 37C ISITMA & YAN DESTEK AKTIF'
+                    : `STEP ${state.currentStage} • ${stageInfo.shortName.toUpperCase()}`,
+                statusColor: state.stageCrashes >= 3 || state.weldNokState ? '#fb7185' : '#6ee7b7'
             });
         }
 

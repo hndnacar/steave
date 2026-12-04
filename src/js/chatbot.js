@@ -390,6 +390,8 @@ window.SeatEvo.Chatbot = (function () {
 
         const smartReply = generateSmartOfflineReply(userText, st);
         loadingDiv.innerHTML = `<span class="font-bold text-cyan-300">AI Başmühendis:</span> ${smartReply}`;
+        const box = document.getElementById('ai-chat-messages');
+        if (box) box.scrollTop = box.scrollHeight;
         speakText(smartReply);
     }
 
