@@ -1,10 +1,7 @@
 /**
- * SEAT EVO PRO — AI Chief Engineer & Technical Support Chatbot
- * Supports:
- * 1. Secure Server Proxy (/api/chat) for Gemini / OpenAI / Ollama via .env (zero exposed keys!)
- * 2. Local Ollama auto-detect (optional fallback when running static file locally)
- * 3. Intelligent Offline Telemetry-Aware NLU Knowledge Base + Interactive Simulation Commands
- * 4. Optional Web Speech Synthesis (tr-TR) & Live Technical Diagnostics
+ * SEAT EVO PRO — AI Chief Engineer, Technical Support & B2B Sales Consultant Chatbot
+ * Understands live driving integrity/fatigue telemetry AND live 3D Configurator pricing/specs,
+ * executes direct simulation & showroom commands, and supports secure LLM proxy / Ollama / offline NLU.
  */
 window.SeatEvo = window.SeatEvo || {};
 
@@ -12,7 +9,7 @@ window.SeatEvo.Chatbot = (function () {
     let getStateFn = null;
     let executeActionFn = null;
     let voiceEnabled = false;
-    let backendMode = 'offline'; // 'proxy' | 'ollama' | 'offline'
+    let backendMode = 'offline';
     let diagOpen = false;
 
     function init(getState, executeAction) {
@@ -27,11 +24,10 @@ window.SeatEvo.Chatbot = (function () {
             backendMode = mode;
             if (badge) {
                 badge.innerText = text;
-                badge.className = `text-[9px] font-tech font-bold px-2 py-0.5 rounded border ${cls}`;
+                badge.className = `text-[8.5px] font-tech font-bold px-1.5 py-0.5 rounded border ${cls}`;
             }
         };
 
-        // 1. Check secure local Node proxy (/api/health) if served over http(s)
         if (window.location.protocol.startsWith('http')) {
             try {
                 const ctrl = new AbortController();
@@ -46,12 +42,10 @@ window.SeatEvo.Chatbot = (function () {
                     }
                 }
             } catch (_) {
-                // Static server or proxy not running
+                // Static server
             }
         }
-
-        // 2. Otherwise default smoothly to Smart Local Telemetry Engine (with live Ollama retry on demand)
-        setStatus('offline', 'AKILLI TELEMETRİ AI', 'bg-purple-500/20 text-purple-300 border-purple-400/40');
+        setStatus('offline', 'AKILLI TELEMETRİ & SATIŞ AI', 'bg-purple-500/20 text-purple-300 border-purple-400/40');
     }
 
     function toggleChat() {
@@ -113,8 +107,8 @@ window.SeatEvo.Chatbot = (function () {
                     <span class="text-emerald-400 font-bold">${st.fps || 60} FPS • Three.js</span>
                 </div>
                 <div class="bg-slate-900/80 p-1.5 rounded border border-slate-800">
-                    <span class="text-slate-400 block">AI ARKA UÇ</span>
-                    <span class="text-cyan-300 font-bold">${backendMode.toUpperCase()}</span>
+                    <span class="text-slate-400 block">BÜTÜNLÜK / YORGUNLUK</span>
+                    <span class="text-cyan-300 font-bold">${Math.round(st.integrity ?? 100)}% / ${Math.round(st.fatigue ?? 0)}%</span>
                 </div>
                 <div class="bg-slate-900/80 p-1.5 rounded border border-slate-800 col-span-2 truncate">
                     <span class="text-slate-400 block">GPU / RENDERER</span>
@@ -163,20 +157,48 @@ window.SeatEvo.Chatbot = (function () {
             .replace(/"/g, '&quot;');
     }
 
-    /**
-     * Checks if the user's message requests a direct simulation command and executes it!
-     */
     function tryExecuteAgentCommand(q) {
         if (!executeActionFn) return null;
         const lower = q.toLowerCase();
 
+        // Showroom & Configurator Commands
+        if (/(konfigüratör|tasarla|showroom|stüdyo).*(aç|göster|gir|başlat)/i.test(lower) || lower === 'konfigüratör') {
+            executeActionFn('openConfigurator');
+            return `🛍️ <b>3D Koltuk Konfigüratörü & B2B Satış Stüdyosu açıldı!</b> 360° görünümde deri rengi, dikiş, mühendislik paketleri ve filo adedini seçip anlık teklif alabilirsin.`;
+        }
+        if (/(konyak|taba)\s*(deri|renk|yap)/i.test(lower)) {
+            executeActionFn('selectUpholstery', 'cognac');
+            return `🎨 Döşeme rengi canlı 3D sahnede <b>Konyak Taba Deri</b> olarak güncellendi!`;
+        }
+        if (/(bordo|kırmızı|alcantara)\s*(deri|renk|yap)/i.test(lower)) {
+            executeActionFn('selectUpholstery', 'crimson');
+            return `🎨 Döşeme rengi canlı 3D sahnede <b>Bordo Sport Alcantara</b> olarak güncellendi!`;
+        }
+        if (/(krem|bej|beyaz)\s*(deri|renk|yap)/i.test(lower)) {
+            executeActionFn('selectUpholstery', 'ivory');
+            return `🎨 Döşeme rengi canlı 3D sahnede <b>Krem Lüks Deri</b> olarak güncellendi!`;
+        }
+        if (/(lacivert|mavi|vegan)\s*(deri|renk|yap)/i.test(lower)) {
+            executeActionFn('selectUpholstery', 'navy');
+            return `🎨 Döşeme rengi canlı 3D sahnede <b>Gece Lacivert Vegan Deri</b> olarak güncellendi!`;
+        }
+        if (/(karşılaştır|matris|kıyasla).*(aç|göster)/i.test(lower) || lower === 'karşılaştır') {
+            executeActionFn('openCompare');
+            return `📊 <b>Model Karşılaştırma & ROI Matrisi</b> açıldı! Tüm koltuk serilerini dayanım, ağırlık, garanti ve fiyat açısından yan yana inceleyebilirsin.`;
+        }
+        if (/(proforma|teklif|şartname).*(indir|yazdır|oluştur|çıkar)/i.test(lower)) {
+            executeActionFn('exportProforma');
+            return `📄 <b>B2B Proforma Fiyat Teklifi & Teknik Şartname</b> oluşturuldu! Yeni sekmeden PDF olarak yazdırabilir veya kaydedebilirsin.`;
+        }
+
+        // Simulation & Camera Commands
         if (/(x-?ray|röntgen|iskelet).*(aç|aktif|göster|kapat|değiştir)/i.test(lower) || lower === 'xray' || lower === 'x-ray') {
             const on = executeActionFn('toggleXRay');
-            return `🔬 <b>Termal & Yapısal X-Ray Modu ${on ? 'AÇILDI' : 'KAPATILDI'}!</b> Artık koltuğun iç iskeletini ve termal bobin yerleşimini canlı görebilirsin.`;
+            return `🔬 <b>Termal & Yapısal X-Ray Modu ${on ? 'AÇILDI' : 'KAPATILDI'}!</b> İç iskelet kafesi ve 37°C karbon bobinleri görüntüleniyor.`;
         }
-        if (/(360|orbit|incele|etraf|kamera).*(aç|geç|değiştir|göster)/i.test(lower)) {
+        if (/(360|orbit|incele|etraf).*(aç|geç|değiştir|göster)/i.test(lower)) {
             const camName = executeActionFn('setCamera', 'orbit');
-            return `🎥 Kamera <b>${camName}</b> moduna alındı! Fare ile sürükleyerek koltuğu 360° inceleyebilir, tekerlekle yakınlaşabilirsin.`;
+            return `🎥 Kamera <b>${camName}</b> moduna alındı! Fareyle sürükleyip 360° inceleyebilirsin.`;
         }
         if (/(kokpit|sürüş kamera|normal kamera)/i.test(lower)) {
             const camName = executeActionFn('setCamera', 'cockpit');
@@ -184,7 +206,7 @@ window.SeatEvo.Chatbot = (function () {
         }
         if (/(ön kamera|yüz yüze|ön görünüm)/i.test(lower)) {
             const camName = executeActionFn('setCamera', 'front');
-            return `🎥 Kamera <b>${camName}</b> moduna geçti! Koltuk ön yüzündeki yan destekleri ve ısıtma bobinlerini net görebilirsin.`;
+            return `🎥 Kamera <b>${camName}</b> moduna geçti!`;
         }
         if (/(aşama|step|etap)\s*([1-4])/i.test(lower)) {
             const m = lower.match(/(?:aşama|step|etap)\s*([1-4])/i);
@@ -196,27 +218,27 @@ window.SeatEvo.Chatbot = (function () {
             const res = executeActionFn('toggleVip');
             return res
                 ? `🔥 <b>VIP 37°C Termal Isıtma & Adaptif Ambiyans</b> durumu güncellendi!`
-                : `ℹ️ 37°C Termal Isıtma özelliği <b>Step 4 (VIP Akıllı Kabin)</b> aşamasında aktiftir. İstersen "Aşama 4" yazarak hemen geçebilirsin!`;
+                : `ℹ️ 37°C Termal Isıtma <b>Step 4 (VIP Akıllı Kabin)</b> aşamasında aktiftir. "Aşama 4" yazarak geçebilirsin.`;
         }
         if (/(sport|spor)\s*mod/i.test(lower)) {
             executeActionFn('setDriveMode', 'sport');
-            return `🏎️ Sürüş modu <b>SPORT</b> olarak ayarlandı! Kırmızı ambiyans aktif, aktif yan destekler virajlarda maksimum kilitleme yapıyor.`;
+            return `🏎️ Sürüş modu <b>SPORT</b> olarak ayarlandı!`;
         }
         if (/(eco|eko)\s*mod/i.test(lower)) {
             executeActionFn('setDriveMode', 'eco');
-            return `🌿 Sürüş modu <b>ECO</b> olarak ayarlandı! Yeşil ambiyans ve optimize enerji profili devrede.`;
+            return `🌿 Sürüş modu <b>ECO</b> olarak ayarlandı!`;
         }
         if (/(comfort|konfor)\s*mod/i.test(lower)) {
             executeActionFn('setDriveMode', 'comfort');
-            return `🧊 Sürüş modu <b>COMFORT</b> olarak ayarlandı! Maksimum titreşim sönümleme ve mavi ambiyans aktif.`;
+            return `🧊 Sürüş modu <b>COMFORT</b> olarak ayarlandı!`;
         }
         if (/(ses|müzik|audio).*(kapat|aç|sustur)/i.test(lower)) {
             const muted = executeActionFn('toggleMute');
-            return muted ? `🔇 Prosedürel motor ve kabin sesleri <b>kapatıldı</b>.` : `🔊 Prosedürel motor ve kabin sesleri <b>açıldı</b>.`;
+            return muted ? `🔇 Prosedürel sesler <b>kapatıldı</b>.` : `🔊 Prosedürel sesler <b>açıldı</b>.`;
         }
         if (/(kalibre|onar|tamir|shm)/i.test(lower) && getStateFn().weldNokState) {
             executeActionFn('recalibrate');
-            return `🔧 <b>SHM Gergi Kalibrasyonu tamamlandı!</b> CAM-4 kaynak düğümü yeniden %99.8 toleransa sabitlendi (+50 Puan).`;
+            return `🔧 <b>SHM Gergi Kalibrasyonu tamamlandı!</b> Karkas bütünlüğü sızıntısı durduruldu (+50 Puan).`;
         }
         if (/(telemetri|osiloskop|grafik).*(aç|kapat|göster|gizle)/i.test(lower)) {
             const shown = executeActionFn('toggleTelemetry');
@@ -225,90 +247,75 @@ window.SeatEvo.Chatbot = (function () {
         return null;
     }
 
-    /**
-     * Rich, context-aware offline Turkish/English Engineering & Technical Support Brain
-     */
     function generateSmartOfflineReply(userText, st) {
         const q = userText.toLowerCase();
         const stageInfo = window.SeatEvo.STAGES[st.currentStage];
-        const dampingPct = Math.round(stageInfo.dampingRatio * 100);
+        const quote = st.configurator?.quote;
 
-        // 1. Live Diagnostics / Technical Support
-        if (/(tanılama|diagnostic|fps|kasıyor|performans|hata|sorun|çalışmıyor|destek|yardım|bug|webgl)/i.test(q)) {
+        // 1. B2B Pricing, Quote, Weight & ROI Sales Consultant
+        if (/(fiyat|teklif|kaç para|maliyet|filo|oem|satın|ağırlık|garanti|iskonto|indirim|roi)/i.test(q)) {
+            if (quote) {
+                return `💼 <b>B2B Satış & Konfigürasyon Özeti:</b><br>
+                • <b>Seçili Model:</b> ${quote.tier.name} (${quote.upholstery.name})<br>
+                • <b>Birim Fiyat:</b> <b>$${quote.unitNetUsd.toLocaleString('tr-TR')}</b> (≈ ₺${quote.unitTry.toLocaleString('tr-TR')}) | <b>Ağırlık:</b> ${quote.totalWeightKg} kg | <b>Garanti:</b> ${quote.tier.warrantyYears} Yıl<br>
+                • <b>${quote.quantity} Adet Filo Toplamı:</b> <b>$${quote.totalUsd.toLocaleString('tr-TR')}</b> (${quote.discount.label})<br>
+                💡 <i>"Konfigüratörü aç" veya "Teklif indir" yazarak proforma PDF oluşturabilirsin!</i>`;
+            }
+        }
+
+        // 2. Why buy VIP / Comparison / Purpose of the app
+        if (/(neden|fark|amaç|karşılaştır|hangisi|en iyi|hasar|kırıl|çarp)/i.test(q)) {
+            return `🏆 <b>Neden Seat Evo Pro?</b><br>
+            Bu platform, bir koltuğun sadece konfor değil <b>hayati güvenlik ve yarış/sürüş dayanımı</b> olduğunu canlı kanıtlar: <b>Step 1</b> tabure 3 darbede kırılırken, <b>Executive VIP AI</b> darbe direncini 3.6 kat artırır, ISO 2631 titreşimini %93 azaltır ve 10 yıl OEM garantisi sunar. Detaylı tablo için <b>"Karşılaştır"</b> yazabilirsin!`;
+        }
+
+        // 3. Technical Diagnostics
+        if (/(tanılama|diagnostic|fps|kasıyor|performans|hata|sorun|destek|yardım|webgl)/i.test(q)) {
             const gpu = getGpuInfo();
             return `🛠️ <b>Teknik Destek & Sistem Tanılama:</b><br>
-            • <b>Performans:</b> ${st.fps} FPS | Renderer: ${gpu}<br>
-            • <b>Sensör Bütünlüğü:</b> ${st.weldNokState ? '⚠️ CAM-4 SHM Uyarısı ([R] ile kalibre et)' : '✅ Tüm sensörler nominal'}<br>
-            • <b>İpucu:</b> Düşük FPS yaşıyorsan <b>[V]</b> ile CV kutularını veya <b>[T]</b> ile canlı osiloskop panelini kapatabilirsin. Kendi LLM API anahtarınla bağlanmak için <code>.env</code> dosyasını oluşturup <code>npm start</code> ile başlatman yeterli.`;
+            • <b>Motor:</b> ${st.fps} FPS | GPU: ${gpu}<br>
+            • <b>Canlı Durum:</b> Bütünlük <b>%${Math.round(st.integrity)}</b> | Sürücü Yorgunluğu <b>%${Math.round(st.fatigue)}</b> | Temiz Seri: x${st.cleanStreak}<br>
+            • <b>Sensör:</b> ${st.weldNokState ? '⚠️ CAM-4 SHM Alarmı ([R] ile kalibre et!)' : '✅ Tüm sensörler nominal'}`;
         }
 
-        // 2. Controls & Shortcuts
+        // 4. Controls
         if (/(kontrol|tuş|kısayol|wasd|nasıl oynan|nasıl kullan)/i.test(q)) {
-            return `🎮 <b>Simülasyon Kontrolleri:</b><br>
-            • <b>W / S:</b> Gaz & Fren | <b>A / D:</b> Viraj Şerit Takibi<br>
-            • <b>C:</b> Kamera Değiştir (Kokpit / 360° İnceleme / Ön Kabin)<br>
-            • <b>X:</b> Termal & İskelet X-Ray Modu | <b>T:</b> Telemetri Paneli<br>
-            • <b>V:</b> AI Vision Kutuları | <b>M:</b> Ses Aç/Kapat | <b>R:</b> Step 2 SHM Kalibrasyon | <b>H:</b> Step 4 37°C Isıtma<br>
-            💡 <i>Bana sohbetten doğrudan "X-Ray aç", "360 kamera aç" veya "Aşama 4" da yazabilirsin!</i>`;
+            return `🎮 <b>Kısayollar & Komutlar:</b><br>
+            • <b>W/S + A/D:</b> Sürüş & Engellerden Kaçınma (Temiz geçiş +25 Puan, Çarpma -40 Puan & Hasar!)<br>
+            • <b>K:</b> 3D Koltuk Konfigüratörü | <b>C:</b> Kamera | <b>X:</b> X-Ray | <b>T:</b> Grafikler | <b>M:</b> Ses<br>
+            • <b>Sohbet Komutları:</b> "Konyak deri yap", "Konfigüratörü aç", "Karşılaştır", "Teklif indir", "X-Ray aç"`;
         }
 
-        // 3. Live Driving & Telemetry Analysis
-        if (/(analiz|telemetri|hız|sarsıntı|durum|g-kuvvet|skor|rapor|ölçüm)/i.test(q)) {
-            const healthNote =
-                st.currentRms > 4.5
-                    ? '⚠️ Titreşim ISO 2631 yorgunluk sınırının çok üzerinde!'
-                    : st.currentRms > 2.2
-                    ? '🟡 Yapısal olarak güvenli ancak konfor sönümlemesi orta seviyede.'
-                    : '✅ Titreşim mükemmel düzeyde sönümleniyor (VIP ergonomi).';
-            return `📊 <b>Canlı Telemetri Raporu (${stageInfo.shortName}):</b><br>
-            • <b>Hız:</b> ${st.kmh} km/h | <b>Mesafe:</b> ${Math.floor(st.distanceDriven)}/${stageInfo.targetDist}m | <b>Çarpışma:</b> ${st.crashCount}<br>
-            • <b>ISO 2631 RMS:</b> <b>${st.currentRms.toFixed(2)} m/s²</b> (İzolasyon: %${dampingPct}) | <b>Yanal G:</b> ${st.latG.toFixed(2)}G<br>
-            • ${healthNote}`;
+        // 5. Live Telemetry & Integrity Analysis
+        if (/(analiz|telemetri|hız|sarsıntı|durum|g-kuvvet|skor|rapor|bütünlük|yorgunluk)/i.test(q)) {
+            const statusAlert =
+                st.integrity < 45
+                    ? '🚨 <b>Kritik Uyarı:</b> Koltuk yapısal bütünlüğü çok düşük! Bir sonraki darbede ECE R17 testi başarısız olabilir.'
+                    : st.fatigue > 65
+                    ? '⚠️ <b>Yorgunluk Uyarısı:</b> ISO 2631 omurga yükü kritik seviyeye yaklaşıyor!'
+                    : '✅ Yapısal bütünlük ve sürücü ergonomisi güvenli aralıkta.';
+            return `📊 <b>Canlı Test Telemetrisi (${stageInfo.shortName}):</b><br>
+            • <b>Yapısal Bütünlük:</b> %${Math.round(st.integrity)} | <b>Yorgunluk:</b> %${Math.round(st.fatigue)} | <b>Temiz Seri:</b> x${st.cleanStreak}<br>
+            • <b>Hız:</b> ${st.kmh} km/h | <b>ISO RMS:</b> ${st.currentRms.toFixed(2)} m/s² | <b>Yanal G:</b> ${st.latG.toFixed(2)}G<br>
+            • ${statusAlert}`;
         }
 
-        // 4. ISO 2631 & Vibration / Ergonomics
-        if (/(iso|2631|titreşim|ergonomi|omurga|konfor|sönümleme|sağlık)/i.test(q)) {
-            return `🔬 <b>ISO 2631 Tüm Vücut Titreşimi (WBV):</b> Otomotiv koltuk mühendisliğinde sürücüye iletilen ivme <code>m/s² RMS</code> cinsinden ölçülür. <b>Step 1</b> taburede değer ~8.4 m/s² ile omurgaya aşırı yük bindirirken, <b>Step 4</b> çok yoğunluklu sünger + aktif izolasyon bunu <b>~0.62 m/s²</b> seviyesine (%93 azalma) indirir!`;
+        // 6. ISO 2631 / OSB / Akçalar / VIP Engineering
+        if (/(iso|2631|titreşim|ergonomi|omurga)/i.test(q)) {
+            return `🔬 <b>ISO 2631 & ECE R17 Standardı:</b> Koltuk titreşimi <code>m/s² RMS</code> ile ölçülür. Step 1 taburede (~8.4 m/s²) sürücü yorgunluğu hızla %100'e ulaşır ve test başarısız olur; Step 4 VIP koltuk (~0.62 m/s²) titreşimi %93 izole ederek yorgunluğu aktif olarak düşürür.`;
+        }
+        if (/(osb|kaynak|weld|yolo|vision|shm|çelik)/i.test(q)) {
+            return `🔩 <b>OSB 4-Köşe Vision & SHM:</b> Fabrika kaynakları YOLOv8 ile %99.5 onaylanır; yol testinde darbe alındığında piezo sensörler alarm verir. [R] ile kalibre edilmezse yapısal bütünlük sızmaya devam eder!`;
+        }
+        if (/(akçalar|sünger|poliüretan|basınç|bolster|kpa|ocr)/i.test(q)) {
+            return `🧪 <b>Akçalar Poliüretan Sünger & OCR:</b> Çok yoğunluklu PU sünger hem darbe hasarını azaltır hem de viraj basıncını kPa haritasıyla dengeler. Başlık demiri damgası OCR AI ile %98.9 doğrulanır.`;
+        }
+        if (/(vip|ısıtma|termal|37|otonom|ambiyans|deri|nappa|yağmur|fırtına)/i.test(q)) {
+            return `🌟 <b>Executive VIP Akıllı Kabin:</b> Dinamik soğuyan gece fırtınasında 37°C karbon ısıtma ve fiziksel pnömatik yan destekleri otomatik açar. <b>3D Konfigüratörde</b> 5 farklı deri ve dikiş rengiyle özelleştirip pistte test edebilirsin!`;
         }
 
-        // 5. OSB 4-Corner Vision / Welds / SHM
-        if (/(osb|kaynak|weld|yolo|vision|kamera|nok|shm|çelik|karkas)/i.test(q)) {
-            return `🔩 <b>OSB 4-Köşe Vision QC & SHM:</b> Üretim hattında 4 kritik kaynak fikstürü yüksek çözünürlüklü <b>YOLOv8</b> kameralarla %99.5 doğrulukla denetlenir. Yol testi sırasında (Step 2) ise bu noktalardaki <b>piezo gerinim (SHM) sensörleri</b> darbe kaynaklı mikrosapmaları anlık yakalayıp [R] kalibrasyon uyarısı verir.`;
-        }
-
-        // 6. Akçalar PU Foam / Pressure Map / OCR Stamp
-        if (/(akçalar|sünger|poliüretan|basınç|bolster|kpa|damga|ocr|anylabeling)/i.test(q)) {
-            return `🧪 <b>Akçalar Poliüretan Sünger & OCR AI:</b> Çok yoğunluklu poliüretan köpük, titreşimin %76'sını sönümlerken virajda yan desteklere (bolster) binen yükü <b>kPa basınç haritasıyla</b> (sol panelde canlı!) dağıtır. Başlık demirindeki üretim damgası ise <b>AnyLabeling + OCR</b> modeliyle %98.9 doğrulukla onaylanır.`;
-        }
-
-        // 7. Step 4 VIP Autonomous Cabin / Thermal / Leather / Weather
-        if (/(vip|ısıtma|termal|37|otonom|ambiyans|deri|nappa|yağmur|fırtına|sıcaklık)/i.test(q)) {
-            return `🌟 <b>Otonom VIP Akıllı Kabin (Step 4):</b> Gece otoyolunda dış sıcaklık ${Math.round(st.outsideTemp)}°C'ye düşüp yağış şiddetlendiğinde Otonom AI; perforasyonlu Nappa deri altındaki <b>karbon-fiber 37°C ısıtıcıları</b> devreye alır, <b>pnömatik yan destekleri fiziksel olarak daraltır</b> ve sürüş moduna göre ambiyans rengini optimize eder.`;
-        }
-
-        // 8. Architecture / How it's built / API / Security
-        if (/(mimari|three|kod|nasıl yapıldı|api|ollama|gemini|openai|gizli|env)/i.test(q)) {
-            return `💻 <b>Teknik Mimari:</b> Proje modüler <b>Three.js (WebGL)</b> + <b>Canvas 2D Telemetri</b> + <b>Web Audio API</b> üzerine kuruludur. API anahtarları hiçbir zaman tarayıcı koduna gömülmez; isteğe bağlı <code>server.js</code> proxy sunucusu <code>.env</code> üzerinden <b>Gemini, OpenAI veya yerel Ollama</b> bağlantısını güvenle yönetir.`;
-        }
-
-        // 9. What is AI doing in current stage?
-        if (/(bu aşama|ne yapıyor|şu an|hangi aşama|modül)/i.test(q)) {
-            const stageSummaries = {
-                1: `Şu an <b>Step 1 (Referans Tabure Testi)</b> aşamasındasın. <b>Posture & ISO 2631 AI</b> kamerası sırt desteği olmadığı için oluşan kritik omurga savrulmasını (${st.currentRms.toFixed(2)} m/s²) baz değer olarak kaydediyor.`,
-                2: `Şu an <b>Step 2 (OSB Çelik Karkas)</b> aşamasındasın. 4 kritik kaynak düğümü <b>OSB Vision + SHM</b> sensörleriyle izleniyor. ${st.weldNokState ? '⚠️ Şu an CAM-4 alarm veriyor, [R] ile kalibre etmelisin!' : 'Tüm düğümler %99.5 tolerans içinde.'}`,
-                3: `Şu an <b>Step 3 (Akçalar Sünger Entegrasyonu)</b> aşamasındasın. <b>Basınç Haritalama AI</b> virajlarda yan desteklerdeki kPa yükünü ölçüyor ve başlık OCR damgasını doğruluyor. İstersen <b>[X]</b> tuşuyla iç çelik iskeleti görebilirsin!`,
-                4: `Şu an <b>Step 4 (Otonom VIP Kabin)</b> aşamasındasın. Dış sıcaklık <b>${Math.round(st.outsideTemp)}°C</b>, koltuk sıcaklığı <b>${Math.round(st.seatTemp)}°C</b>. Otonom AI hava ve G-kuvvetine göre pnömatik yan destekleri ve 37°C ısıtmayı yönetiyor!`
-            };
-            return `🤖 ${stageSummaries[st.currentStage]}`;
-        }
-
-        // 10. Greetings / Who are you
-        if (/(merhaba|selam|hey|kimsin|adın|ne işe)/i.test(q)) {
-            return `👋 Merhaba! Ben <b>Seat Evo AI Başmühendis & Teknik Destek Asistanı</b>. Canlı telemetrini izleyebilir, ISO 2631/Vision/Sünger/VIP sistemlerini açıklayabilir, FPS/WebGL tanılaması yapabilir ve <b>"X-Ray aç"</b>, <b>"360 kamera aç"</b>, <b>"Sport mod"</b> gibi komutlarını doğrudan uygulayabilirim!`;
-        }
-
-        // Default intelligent contextual reply
-        return `🧠 <b>${stageInfo.title}</b> aşamasında (${st.kmh} km/h, ${st.currentRms.toFixed(2)} m/s² RMS) verilerin canlı izleniyor. Bana <b>"Sürüşümü analiz et"</b>, <b>"ISO 2631 nedir?"</b>, <b>"Sistem tanılama"</b> sorabilir veya <b>"X-Ray aç"</b>, <b>"360 kamera aç"</b> gibi doğrudan komutlar verebilirsin!`;
+        // Default helpful response
+        return `🤖 <b>${stageInfo.title}</b> aşamasında bütünlük <b>%${Math.round(st.integrity)}</b>, yorgunluk <b>%${Math.round(st.fatigue)}</b>. Bana <b>"Fiyat ve filo teklifi nedir?"</b>, <b>"Sürüşümü analiz et"</b> sorabilir veya <b>"Konfigüratörü aç"</b>, <b>"Konyak deri yap"</b>, <b>"Karşılaştır"</b> komutlarını verebilirsin!`;
     }
 
     async function sendMessage(presetText) {
@@ -320,7 +327,6 @@ window.SeatEvo.Chatbot = (function () {
         appendBubble('Sen', escapeHtml(userText), false);
         window.SeatEvo.AudioEngine?.playUiClick();
 
-        // Check direct simulation agent commands first (instant!)
         const cmdReply = tryExecuteAgentCommand(userText);
         if (cmdReply) {
             appendBubble('AI Başmühendis', cmdReply, true);
@@ -330,12 +336,13 @@ window.SeatEvo.Chatbot = (function () {
 
         const loadingDiv = appendBubble(
             'AI Başmühendis',
-            "<span class='animate-pulse text-cyan-300'>Telemetri ve mühendislik verileri işleniyor...</span>",
+            "<span class='animate-pulse text-cyan-300'>Telemetri ve ürün kataloğu analiz ediliyor...</span>",
             true
         );
 
-        const st = getStateFn ? getStateFn() : { currentStage: 1, kmh: 0, distanceDriven: 0, crashCount: 0, currentRms: 0, latG: 0, outsideTemp: 20, seatTemp: 22, fps: 60 };
+        const st = getStateFn ? getStateFn() : { currentStage: 1, kmh: 0, distanceDriven: 0, crashCount: 0, integrity: 100, fatigue: 0, currentRms: 0, latG: 0, outsideTemp: 20, seatTemp: 22, fps: 60 };
         const stageInfo = window.SeatEvo.STAGES[st.currentStage];
+        const qInfo = st.configurator?.quote;
 
         const telemetryPayload = {
             stage: st.currentStage,
@@ -344,18 +351,18 @@ window.SeatEvo.Chatbot = (function () {
             kmh: st.kmh,
             distance: Math.floor(st.distanceDriven),
             targetDist: stageInfo.targetDist,
+            integrity: Math.round(st.integrity),
+            fatigue: Math.round(st.fatigue),
             rms: Number(st.currentRms.toFixed(2)),
             latG: Number(st.latG.toFixed(2)),
             crashCount: st.crashCount,
             weldNokState: st.weldNokState,
-            vipActive: st.vipActive,
             outsideTemp: Math.round(st.outsideTemp),
             seatTemp: Math.round(st.seatTemp),
             driveMode: st.driveMode,
-            fps: st.fps
+            configuratorModel: qInfo ? `${qInfo.tier.name} ($${qInfo.unitNetUsd}, ${qInfo.quantity} adet = $${qInfo.totalUsd})` : 'N/A'
         };
 
-        // 1. Try secure backend proxy (/api/chat) if available
         if (backendMode === 'proxy') {
             try {
                 const ctrl = new AbortController();
@@ -377,43 +384,10 @@ window.SeatEvo.Chatbot = (function () {
                     }
                 }
             } catch (_) {
-                // Fall through cleanly
+                // fallback
             }
         }
 
-        // 2. Optional quick try to local Ollama if running on localhost
-        try {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 2200);
-            const systemContext = `Sen Seat Evo Pro otomotiv koltuk simülasyonunda görevli Kıdemli AI Başmühendisi ve Teknik Destek Asistanısın.
-Canlı Telemetri: Aşama ${st.currentStage} (${stageInfo.title}), Hız ${st.kmh} km/h, ISO 2631 RMS ${st.currentRms.toFixed(2)} m/s², Yanal G ${st.latG.toFixed(2)}G, Çarpışma ${st.crashCount}, Dış Sıcaklık ${Math.round(st.outsideTemp)}°C, Koltuk ${Math.round(st.seatTemp)}°C.
-Türkçe, teknik, net ve en fazla 3 cümleyle yanıt ver.`;
-
-            const res = await fetch('http://localhost:11434/api/generate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    model: 'llama3.2',
-                    prompt: `${systemContext}\n\nKullanıcı: ${userText}`,
-                    stream: false
-                }),
-                signal: ctrl.signal
-            });
-            clearTimeout(timer);
-            if (res.ok) {
-                const data = await res.json();
-                if (data.response) {
-                    const safeReply = escapeHtml(data.response).replace(/\n/g, '<br>');
-                    loadingDiv.innerHTML = `<span class="font-bold text-emerald-300">AI Başmühendis (Ollama):</span> ${safeReply}`;
-                    speakText(safeReply);
-                    return;
-                }
-            }
-        } catch (_) {
-            // Expected when Ollama is not running — seamlessly use Smart Telemetry Engine
-        }
-
-        // 3. Smart Offline Telemetry-Aware NLU Engine
         const smartReply = generateSmartOfflineReply(userText, st);
         loadingDiv.innerHTML = `<span class="font-bold text-cyan-300">AI Başmühendis:</span> ${smartReply}`;
         speakText(smartReply);

@@ -1,12 +1,35 @@
-# 🚗 Seat Evo Pro — AI Vision, ISO 2631 Telemetry & 3D Automotive Seating Simulation
+# 🚗 Seat Evo Pro — OEM Sertifikasyon Testi, 3D Koltuk Konfigüratörü & B2B Teklif Stüdyosu
 
 > **"Motorun ne kadar güçlü olursa olsun, koltuk takımın yola uygun değilse o yarışı tamamlayamazsın!"**
 
-**Seat Evo Pro**, klasik bir tek sayfalık HTML prototipinden; modüler **Three.js (WebGL)** 3D fizik motoru, **gerçek zamanlı ISO 2631 titreşim osiloskopu**, **2D koltuk basınç ısı haritası**, **360° Mühendislik İnceleme & X-Ray modu**, **prosedürel Web Audio ses motoru**, **dinamik hava/termal fiziği** ve **komut çalıştırabilen AI Başmühendis & Teknik Destek Chatbot'u** içeren kapsamlı bir otomotiv koltuk mühendisliği vitrinine dönüştürülmüş interaktif simülasyondur.
+**Seat Evo Pro**, otomotiv koltuk üreticileri ve satıcıları için tasarlanmış çift amaçlı bir 3D mühendislik & showroom vitrinidir:
+1. **🏁 OEM Sertifikasyon & Dayanım Testi (ECE R17 / ISO 2631):** Engellere çarpmanın gerçek yapısal hasar, kıvılcım/parçacık efekti, puan cezası ve sürücü omurga yorgunluğu ürettiği; koltuk bütünlüğü `%0`'a düşerse veya yorgunluk `%100`'e ulaşırsa **testin gerçekten başarısız olduğu** amaç odaklı simülasyon.
+2. **🎨 3D Koltuk Konfigüratörü & B2B Filo Teklif Stüdyosu:** Müşterilerin ve OEM alıcılarının 360° stüdyoda koltuk serisi, deri rengi, kontrast dikiş, mühendislik paketleri ve filo adedini canlı seçip **yazdırılabilir Proforma Teklif** oluşturabildiği ve **kendi tasarladıkları koltuğu anında pistte test edebildiği** satış platformu.
 
 ---
 
 ## ✨ Öne Çıkan Özellikler
+
+### 1. Gerçek Risk, Hasar & Ödül Mekanikli OEM Sertifikasyon Testi
+- **🛡️ Koltuk Yapısal Bütünlüğü (`100% → 0%`):**
+  - **Step 1 (Ahşap Tabure):** Kırılgan referans koltuğu — 3 sert darbede yapısal olarak kırılır, oturma tablası eğilir ve **ECE R17 Testi Başarısız** olur!
+  - **Step 2 (OSB Çelik Karkas):** Darbelere çok daha dayanıklıdır; ancak darbe sonrası tetiklenen **SHM kaynak gerinim alarmı** `[R]` ile kalibre edilmezse yapısal bütünlük sızmaya devam eder.
+  - **Step 3 (Akçalar PU Sünger) & Step 4 (Executive VIP AI):** Visco-elastik sünger ve aktif koruma darbe hasarını dramatik biçimde azaltır. Konfigüratörden **ECE R17+ Yan Hava Yastığı Güçlendirme** eklenirse darbe hasarı ekstra **%30 azalır**!
+- **⚡ Sürücü Omurga Yorgunluğu (`0% → 100%`):**
+  - Yüksek titreşimli Step 1'de hızlı sürüş, yol dışına taşma ve darbeler yorgunluğu hızla `%100`'e taşır ve yarışı tamamlamayı engeller.
+  - **Step 4 VIP Akıllı Kabin** (veya **Biyometrik Masaj** opsiyonu) yorgunluğu **aktif olarak düşürür**!
+- **💥 3D Kıvılcım & Ödül/Ceza Döngüsü:**
+  - Engele çarpınca 3D kıvılcım/parçacık patlaması oluşur, `-40 Puan` düşülür ve temiz geçiş serisi sıfırlanır.
+  - Engellerden temiz kaçındıkça **`+25 Puan`** ve katlanan **Temiz Seri (`x2, x3...`)** bonusu kazanılır.
+- **❌ Kaza / Başarısızlık Analiz Ekranı:** Test başarısız olduğunda neden başarısız olduğunu teknik verilerle gösterir; etabı tekrar deneme, **bir üst koltuk teknolojisine geçerek farkı anında görme** veya **3D Konfigüratöre geçme** seçenekleri sunar.
+
+### 2. 🎨 3D Koltuk Konfigüratörü, Model Karşılaştırma & B2B Satış Stüdyosu (`[K]`)
+- **Canlı 3D Özelleştirme:** 360° otomatik döner showroom görünümünde model serisi (`OSB Pro-Steel`, `Akçalar Ergo-Foam`, `Executive VIP AI`), 5 farklı deri/döşeme rengi (`Obsidyen Nappa`, `Konyak Taba`, `Bordo Alcantara`, `Krem Lüks`, `Gece Lacivert Vegan`) ve 5 kontrast dikiş/LED ambiyans rengini anında 3D koltuk üzerinde görün.
+- **Opsiyonel Mühendislik Paketleri:** `37°C Karbon Isıtma`, `Aktif Pnömatik Yan Destek`, `OSB 4-Köşe SHM Kiti`, `Biyometrik Yorgunluk AI & Masaj` ve `ECE R17+ Yan Hava Yastığı` modüllerini açıp kapatarak fiyat, ağırlık (kg) ve 3D önizleme etkisini canlı izleyin.
+- **B2B OEM Filo İskonto Hesaplayıcı:** `1 – 2.500+` adet aralığında otomatik kademeli OEM hacim indirimi (`%8 → %28`), net birim fiyat (`$` & `₺`), ağırlık ve garanti süresi hesabı.
+- **📄 Yazdırılabilir Proforma Teklif & Teknik Şartname:** Tek tıkla tarihli, teklif numaralı, PDF olarak yazdırılabilir kurumsal B2B proforma teklif belgesi oluşturur.
+- **📊 Model Karşılaştırma & ROI Matrisi:** 4 koltuk seviyesini ISO 2631 RMS, darbe dayanımı, yorgunluk etkisi, ağırlık, garanti ve başlangıç fiyatı açısından yan yana kıyaslar.
+- **🏎️ Kendi Tasarımını Pistte Test Et:** Konfigüre ettiğin deri, dikiş ve güvenlik modülleriyle (ör. ekstra darbe koruması ve yorgunluk azaltma) doğrudan 3D test pistine çık!
 
 ### 1. 4 Aşamalı Gerçekçi Mühendislik Evrimi & Çevre Tasarımı
 | Aşama | Koltuk Teknolojisi | Test Parkuru & Engeller | Aktif AI Modülü | ISO 2631 RMS | Titreşim İzolasyonu |
@@ -109,8 +132,9 @@ steave/
         ├── seats.js        # 4 aşamalı 3D koltuk modelleri, X-Ray & pnömatik bolster
         ├── scene.js        # 3D dünya, S-viraj yolu, dinamik farlar, kokpit ekranı
         ├── telemetry.js    # Canlı 2D Canvas Osiloskop, Basınç Haritası & G-Metre
-        ├── chatbot.js      # AI Başmühendis, sistem tanılama & komut yürütücü
-        └── main.js         # Ana simülasyon, çoklu kamera, fizik ve final raporu
+        ├── configurator.js # 3D Koltuk Konfigüratörü, B2B Filo Teklif & Proforma Dışa Aktarma
+        ├── chatbot.js      # AI Başmühendis, B2B Satış Danışmanı & Komut Yürütücü
+        └── main.js         # Ana simülasyon, hasar/yorgunluk fiziği, kamera & final sertifikası
 ```
 
 ---
@@ -157,6 +181,7 @@ AI Başmühendis sohbetini gerçek bir LLM'e bağlamak isterseniz **Node.js 18+*
 | `W` / `S` veya `↑` / `↓` | Gaz / Fren |
 | `A` / `D` veya `←` / `→` | Viraj Şerit Takibi |
 | `C` | Kamera Değiştir (`Kokpit` → `360° Lab` → `Ön Kabin`) |
+| `K` | **3D Koltuk Konfigüratörü & B2B Teklif Stüdyosu** Aç/Kapat |
 | `X` | Termal & İskelet **X-Ray Modu** Aç/Kapat |
 | `T` | Canlı **Telemetri Paneli** (Osiloskop + Basınç + G-Radar) |
 | `V` | 3D Computer Vision Etiketlerini Aç/Kapat |
@@ -165,11 +190,12 @@ AI Başmühendis sohbetini gerçek bir LLM'e bağlamak isterseniz **Node.js 18+*
 | `H` | Step 4 — 37°C Termal Isıtma & Ambiyans Manuel Kontrol |
 
 ### 💬 AI Chatbot Örnek Komutları
-- `"Sürüşümü analiz et"` — Anlık hız, RMS, G-kuvveti ve ergonomi değerlendirmesi verir.
+- `"Sürüşümü analiz et"` — Anlık bütünlük, yorgunluk, hız, RMS ve ergonomi değerlendirmesi verir.
+- `"Fiyat ve filo teklifi nedir?"` — Seçili 3D koltuğun birim fiyatını, ağırlığını ve filo iskontosunu hesaplar.
+- `"Konfigüratörü aç"` / `"Konyak deri yap"` / `"Bordo deri yap"` / `"Karşılaştır"` / `"Teklif indir"` — 3D Showroom ve satış akışını sohbetten yönetir.
 - `"Sistem tanılama raporu ver"` — Canlı FPS, GPU, WebGL ve sensör sağlığını raporlar.
 - `"X-Ray aç"` / `"360 kamera aç"` / `"Ön kamera"` — 3D kamerayı ve görünümü anında değiştirir.
 - `"Aşama 4"` / `"Sport mod"` / `"Isıtmayı aç"` — Simülasyon durumunu sohbetten kontrol eder.
-- `"ISO 2631 nedir?"` / `"OSB Vision nasıl çalışır?"` — Derin teknik mühendislik açıklamaları sunar.
 
 ---
 

@@ -1,12 +1,10 @@
 /**
- * SEAT EVO PRO — High-Detail 4-Stage 3D Seat Builder, X-Ray Thermal Layer & Active Bolsters
- * Builds driver and passenger seats with procedural textures, SHM weld sensors,
- * pressure-reactive PU foam bolsters, quilted Nappa leather, and physical bolster actuation.
+ * SEAT EVO PRO — High-Detail 4-Stage 3D Seat Builder, Live Showroom Customization,
+ * Structural Damage Feedback, X-Ray Thermal Layer & Active Pneumatic Bolsters.
  */
 window.SeatEvo = window.SeatEvo || {};
 
 window.SeatEvo.SeatFactory = (function () {
-    // Procedural textures
     function createWoodTexture() {
         const c = document.createElement('canvas');
         c.width = 256;
@@ -32,7 +30,6 @@ window.SeatEvo.SeatFactory = (function () {
         const ctx = c.getContext('2d');
         ctx.fillStyle = '#cbd5e1';
         ctx.fillRect(0, 0, 256, 512);
-        // Subtle brushed metal lines
         ctx.strokeStyle = 'rgba(255,255,255,0.18)';
         for (let i = 0; i < 160; i++) {
             ctx.beginPath();
@@ -50,17 +47,23 @@ window.SeatEvo.SeatFactory = (function () {
         return new THREE.CanvasTexture(c);
     }
 
-    function createQuiltedNappaTexture() {
+    function createQuiltedNappaTexture(baseHex = '#181e2c', stitchCss = 'rgba(56, 189, 248, 0.35)') {
         const c = document.createElement('canvas');
         c.width = 256;
         c.height = 256;
         const ctx = c.getContext('2d');
-        ctx.fillStyle = '#151923';
+        ctx.fillStyle = baseHex;
         ctx.fillRect(0, 0, 256, 256);
 
+        // Subtle leather grain variation
+        for (let i = 0; i < 1800; i++) {
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+            ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+        }
+
         // Diamond quilted stitching
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = stitchCss;
+        ctx.lineWidth = 1.8;
         const step = 32;
         for (let i = -256; i < 512; i += step) {
             ctx.beginPath();
@@ -75,7 +78,7 @@ window.SeatEvo.SeatFactory = (function () {
         }
 
         // Perforation micro-dots
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
         for (let x = 8; x < 256; x += 16) {
             for (let y = 8; y < 256; y += 16) {
                 ctx.beginPath();
@@ -98,8 +101,7 @@ window.SeatEvo.SeatFactory = (function () {
         ctx.fillStyle = '#eab308';
         ctx.fillRect(0, 0, 256, 256);
         for (let i = 0; i < 4500; i++) {
-            const shade = Math.random() > 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(120,65,5,0.14)';
-            ctx.fillStyle = shade;
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(120,65,5,0.14)';
             ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
         }
         const tex = new THREE.CanvasTexture(c);
@@ -124,14 +126,16 @@ window.SeatEvo.SeatFactory = (function () {
     function createSeatSystem() {
         const woodTex = createWoodTexture();
         const perfMetalTex = createPerforatedMetalTexture();
-        const nappaTex = createQuiltedNappaTexture();
         const foamTex = createFoamTexture();
 
         const sharedRefs = {
             weldOkMat: new THREE.MeshBasicMaterial({ color: 0x10b981 }),
             weldNokMat: new THREE.MeshBasicMaterial({ color: 0xf43f5e }),
             heatCoilMat: new THREE.MeshBasicMaterial({ color: 0x3b1212 }),
-            vipPipingMat: new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }),
+            vipPipingMat: new THREE.MeshBasicMaterial({ color: 0x00d2ff }),
+            vipNappaMat: null,
+            vipBolsterMat: null,
+            stoolTopMesh: null,
             nokCornerSphere: null,
             stage3Bolsters: { left: null, right: null },
             stage4Bolsters: {
@@ -140,24 +144,38 @@ window.SeatEvo.SeatFactory = (function () {
                 passLeft: null,
                 passRight: null
             },
-            xrayMaterials: [], // Outer shell materials made semi-transparent during X-Ray
-            xrayOnlyMeshes: [] // Internal wireframe / thermal coils amplified during X-Ray
+            xrayMaterials: [],
+            xrayOnlyMeshes: []
         };
 
         function registerShellMaterial(mat) {
             mat.userData.origTransparent = mat.transparent;
             mat.userData.origOpacity = mat.opacity;
-            mat.userData.origWireframe = mat.wireframe;
             sharedRefs.xrayMaterials.push(mat);
             return mat;
         }
 
+        // Shared customizable materials for Stage 4 (so both seats update simultaneously in Configurator!)
+        sharedRefs.vipNappaMat = registerShellMaterial(
+            new THREE.MeshStandardMaterial({
+                map: createQuiltedNappaTexture('#181e2c', 'rgba(34, 211, 238, 0.45)'),
+                color: 0xffffff,
+                roughness: 0.34,
+                metalness: 0.18
+            })
+        );
+        sharedRefs.vipBolsterMat = registerShellMaterial(
+            new THREE.MeshStandardMaterial({
+                color: 0x22293b,
+                roughness: 0.38,
+                metalness: 0.16
+            })
+        );
+
         function buildSeatForStage(stageNum, isDriverSeat) {
             const group = new THREE.Group();
 
-            // =================================================================
             // STAGE 1: WOODEN STOOL (Reference Benchmark)
-            // =================================================================
             if (stageNum === 1) {
                 const woodMat = registerShellMaterial(
                     new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.76, metalness: 0.05 })
@@ -168,6 +186,7 @@ window.SeatEvo.SeatFactory = (function () {
                 seatTop.position.y = 0.88;
                 seatTop.castShadow = true;
                 group.add(seatTop);
+                if (isDriverSeat) sharedRefs.stoolTopMesh = seatTop;
 
                 const ironRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.018, 12, 32), darkIronMat);
                 ironRing.rotation.x = Math.PI / 2;
@@ -191,7 +210,6 @@ window.SeatEvo.SeatFactory = (function () {
                     group.add(rung);
                 });
 
-                // X-Ray structural warning ring
                 const stressRing = new THREE.Mesh(
                     new THREE.TorusGeometry(0.36, 0.014, 8, 28),
                     new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.85 })
@@ -203,9 +221,7 @@ window.SeatEvo.SeatFactory = (function () {
                 sharedRefs.xrayOnlyMeshes.push(stressRing);
             }
 
-            // =================================================================
             // STAGE 2: OSB BARE METAL FRAME + 4-CORNER SHM SENSORS
-            // =================================================================
             if (stageNum === 2) {
                 const brushedSteel = registerShellMaterial(
                     new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.2 })
@@ -217,7 +233,6 @@ window.SeatEvo.SeatFactory = (function () {
                     new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.3 })
                 );
 
-                // Floor slide rails
                 [-0.28, 0.28].forEach(x => {
                     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.78), darkFrame);
                     rail.position.set(x, 0.05, 0.0);
@@ -229,7 +244,6 @@ window.SeatEvo.SeatFactory = (function () {
                 base.castShadow = true;
                 group.add(base);
 
-                // Side frames, tubular uprights & recliner hinge drums
                 [-0.35, 0.35].forEach(x => {
                     const sidePlate = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.9, 0.22), perfSteel);
                     sidePlate.position.set(x, 0.68, 0.08);
@@ -269,7 +283,6 @@ window.SeatEvo.SeatFactory = (function () {
                     group.add(hBar);
                 });
 
-                // 4-Corner SHM / Vision Weld Nodes
                 const cornerCoords = [
                     [-0.36, 1.12, 0.22],
                     [0.36, 1.12, 0.22],
@@ -289,9 +302,7 @@ window.SeatEvo.SeatFactory = (function () {
                 });
             }
 
-            // =================================================================
             // STAGE 3: AKÇALAR POLYURETHANE FOAM + PRESSURE BOLSTERS
-            // =================================================================
             if (stageNum === 3) {
                 const yellowFoam = registerShellMaterial(
                     new THREE.MeshStandardMaterial({ map: foamTex, color: 0xfacc15, roughness: 0.72, metalness: 0.04 })
@@ -335,7 +346,6 @@ window.SeatEvo.SeatFactory = (function () {
                 headrest.position.set(-0.21, 1.36, 0.2);
                 group.add(headrest);
 
-                // Internal steel skeleton visible in X-Ray mode!
                 const innerSkeleton = new THREE.Mesh(
                     new THREE.BoxGeometry(0.54, 0.78, 0.08),
                     new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true })
@@ -347,52 +357,30 @@ window.SeatEvo.SeatFactory = (function () {
                 sharedRefs.xrayOnlyMeshes.push(innerSkeleton);
             }
 
-            // =================================================================
-            // STAGE 4: AUTONOMOUS VIP SMART CABIN (Quilted Nappa + Active Bolsters + Thermal Coils)
-            // =================================================================
+            // STAGE 4: AUTONOMOUS VIP SMART CABIN (Customizable Nappa + Active Bolsters + Thermal Coils)
             if (stageNum === 4) {
-                const nappaLeather = registerShellMaterial(
-                    new THREE.MeshStandardMaterial({
-                        map: nappaTex,
-                        color: 0x1e2433,
-                        roughness: 0.34,
-                        metalness: 0.22
-                    })
-                );
-                const bolsterLeather = registerShellMaterial(
-                    new THREE.MeshStandardMaterial({
-                        color: 0x1b202d,
-                        roughness: 0.38,
-                        metalness: 0.18
-                    })
-                );
-
-                // Seat base + thigh bolster wings
-                const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.24, 0.72), nappaLeather);
+                const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.24, 0.72), sharedRefs.vipNappaMat);
                 seatBase.position.set(0, 0.26, 0);
                 seatBase.castShadow = true;
                 group.add(seatBase);
 
-                // Backrest core
-                const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.24), nappaLeather);
+                const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.24), sharedRefs.vipNappaMat);
                 backrest.position.set(0, 0.8, 0.11);
                 backrest.rotation.x = 0.1;
                 backrest.castShadow = true;
                 group.add(backrest);
 
-                // Active Pneumatic Bolster Pivots (physically squeeze inward in Sport/Cornering/Autonomous!)
                 const bolsterGeo = createCurvedBolsterGeo(0.86, 0.092);
                 [-0.36, 0.36].forEach((x, idx) => {
                     const pivot = new THREE.Group();
                     pivot.position.set(x, 1.2, 0.16);
                     pivot.userData.baseX = x;
 
-                    const wing = new THREE.Mesh(bolsterGeo, bolsterLeather);
+                    const wing = new THREE.Mesh(bolsterGeo, sharedRefs.vipBolsterMat);
                     wing.rotation.x = Math.PI / 2 + 0.1;
                     wing.castShadow = true;
                     pivot.add(wing);
 
-                    // Ambient LED Accent Piping along outer shoulder contour
                     const piping = new THREE.Mesh(
                         new THREE.BoxGeometry(0.018, 0.74, 0.02),
                         sharedRefs.vipPipingMat
@@ -412,8 +400,7 @@ window.SeatEvo.SeatFactory = (function () {
                     }
                 });
 
-                // Carbon-Fiber Thermal Heating Coils (on FRONT seating surface + internal X-Ray glow!)
-                // Placed properly inside the seating surface (front face at z ~ -0.015) and seat cushion top (y ~ 0.385)
+                // Front seating surface thermal coils
                 [0.52, 0.64, 0.76, 0.88].forEach((y, idx) => {
                     const frontCoil = new THREE.Mesh(
                         new THREE.BoxGeometry(0.44, 0.022, 0.022),
@@ -423,7 +410,6 @@ window.SeatEvo.SeatFactory = (function () {
                     group.add(frontCoil);
                 });
 
-                // Cushion thermal heating grid (top of cushion where driver sits)
                 [-0.14, 0, 0.14].forEach(z => {
                     const cushionCoil = new THREE.Mesh(
                         new THREE.BoxGeometry(0.46, 0.016, 0.025),
@@ -433,7 +419,6 @@ window.SeatEvo.SeatFactory = (function () {
                     group.add(cushionCoil);
                 });
 
-                // Rear subtle thermal indicator bar (clean telemetry LED strip on back shell — logically designed as status LED, not heater!)
                 const rearStatusBar = new THREE.Mesh(
                     new THREE.BoxGeometry(0.38, 0.02, 0.016),
                     sharedRefs.vipPipingMat
@@ -441,15 +426,13 @@ window.SeatEvo.SeatFactory = (function () {
                 rearStatusBar.position.set(0, 1.08, 0.255);
                 group.add(rearStatusBar);
 
-                // Sculpted VIP Headrest
                 const headGeo = createCurvedBolsterGeo(0.46, 0.112);
-                const headrest = new THREE.Mesh(headGeo, nappaLeather);
+                const headrest = new THREE.Mesh(headGeo, sharedRefs.vipNappaMat);
                 headrest.rotation.y = Math.PI / 2;
                 headrest.position.set(-0.23, 1.39, 0.21);
                 headrest.castShadow = true;
                 group.add(headrest);
 
-                // X-Ray Internal Pneumatic Bladder & Wireframe Core
                 const xrayCore = new THREE.Mesh(
                     new THREE.BoxGeometry(0.56, 0.82, 0.12),
                     new THREE.MeshBasicMaterial({ color: 0x22d3ee, wireframe: true })
@@ -480,9 +463,47 @@ window.SeatEvo.SeatFactory = (function () {
             });
         }
 
+        /**
+         * Live Showroom Configurator material updater — repaints Nappa quilted texture,
+         * bolster leather color, surface roughness, and LED accent piping in real time!
+         */
+        function applyCustomization({ upholsteryHex, bolsterHex, stitchCss, pipingHex, roughness }) {
+            if (sharedRefs.vipNappaMat) {
+                const oldMap = sharedRefs.vipNappaMat.map;
+                sharedRefs.vipNappaMat.map = createQuiltedNappaTexture(upholsteryHex, stitchCss);
+                sharedRefs.vipNappaMat.roughness = roughness ?? 0.36;
+                sharedRefs.vipNappaMat.needsUpdate = true;
+                if (oldMap) oldMap.dispose();
+            }
+            if (sharedRefs.vipBolsterMat && bolsterHex) {
+                sharedRefs.vipBolsterMat.color.set(bolsterHex);
+                sharedRefs.vipBolsterMat.roughness = (roughness ?? 0.38) + 0.04;
+            }
+            if (sharedRefs.vipPipingMat && pipingHex !== undefined) {
+                sharedRefs.vipPipingMat.color.setHex(pipingHex);
+            }
+        }
+
+        /**
+         * Subtle structural damage visual on the Stage 1 stool when integrity is low
+         */
+        function setDamageVisual(integrityPct, stageNum) {
+            if (sharedRefs.stoolTopMesh) {
+                if (stageNum === 1 && integrityPct < 65) {
+                    const dmgFrac = (65 - integrityPct) / 65;
+                    sharedRefs.stoolTopMesh.rotation.z = dmgFrac * 0.24;
+                    sharedRefs.stoolTopMesh.rotation.x = dmgFrac * 0.12;
+                } else {
+                    sharedRefs.stoolTopMesh.rotation.set(0, 0, 0);
+                }
+            }
+        }
+
         return {
             buildSeatForStage,
             setXRayMode,
+            applyCustomization,
+            setDamageVisual,
             refs: sharedRefs
         };
     }

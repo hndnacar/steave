@@ -371,6 +371,89 @@ body.xray-mode .xray-scanlines {
     opacity: 1;
 }
 
+/* Floating Impact / Clean Dodge Event Toast */
+#event-toast {
+    position: absolute;
+    top: 162px;
+    left: 50%;
+    transform: translate(-50%, -12px);
+    z-index: 36;
+    pointer-events: none;
+    opacity: 0;
+    padding: 0.45rem 1.1rem;
+    border-radius: 999px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    backdrop-filter: blur(10px);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+}
+#event-toast.show-toast {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+#event-toast.toast-good {
+    background: rgba(6, 78, 59, 0.9);
+    border: 1px solid #34d399;
+    color: #a7f3d0;
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.45);
+}
+#event-toast.toast-bad {
+    background: rgba(136, 19, 55, 0.94);
+    border: 1px solid #fb7185;
+    color: #fecdd3;
+    box-shadow: 0 0 28px rgba(244, 63, 94, 0.6);
+}
+#event-toast.toast-warn {
+    background: rgba(120, 53, 15, 0.92);
+    border: 1px solid #fbbf24;
+    color: #fef08a;
+}
+
+/* 3D Showroom Seat Configurator Slide-Over Drawer */
+#configurator-drawer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100vh;
+    width: 390px;
+    max-width: 94vw;
+    z-index: 46;
+    transform: translateX(105%);
+    transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid rgba(56, 189, 248, 0.35);
+    user-select: text;
+}
+#configurator-drawer.drawer-open {
+    transform: translateX(0);
+}
+
+/* Comparison Table Styling */
+.compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.compare-table th,
+.compare-table td {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid rgba(51, 65, 85, 0.7);
+    text-align: left;
+}
+.compare-table th {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.compare-table tr:hover td {
+    background: rgba(30, 41, 59, 0.5);
+}
+
 /* Chatbot styling */
 #ai-chat-window {
     user-select: text;

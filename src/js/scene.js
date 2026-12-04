@@ -477,6 +477,55 @@ window.SeatEvo.SceneManager = (function () {
         laserBeam.visible = false;
         carInterior.add(laserBeam);
 
+        // 3D Impact Spark / Debris Burst System (triggers visually when hitting hazards!)
+        const sparkCount = 48;
+        const sparkGeo = new THREE.BufferGeometry();
+        const sparkPos = new Float32Array(sparkCount * 3);
+        const sparkVel = new Float32Array(sparkCount * 3);
+        sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+        const sparkMat = new THREE.PointsMaterial({
+            color: 0xfbbf24,
+            size: 0.14,
+            transparent: true,
+            opacity: 0
+        });
+        const sparkSystem = new THREE.Points(sparkGeo, sparkMat);
+        sparkSystem.visible = false;
+        scene.add(sparkSystem);
+
+        let sparkLife = 0;
+
+        function triggerImpactSparks(colorHex = 0xf97316) {
+            sparkLife = 0.75;
+            sparkMat.color.setHex(colorHex);
+            sparkMat.opacity = 1;
+            sparkSystem.visible = true;
+            for (let i = 0; i < sparkCount; i++) {
+                sparkPos[i * 3] = (Math.random() - 0.5) * 1.4;
+                sparkPos[i * 3 + 1] = 0.35 + Math.random() * 0.5;
+                sparkPos[i * 3 + 2] = -1.6 + Math.random() * 0.8;
+
+                sparkVel[i * 3] = (Math.random() - 0.5) * 5.2;
+                sparkVel[i * 3 + 1] = 2.2 + Math.random() * 3.8;
+                sparkVel[i * 3 + 2] = 2.5 + Math.random() * 4.5;
+            }
+            sparkGeo.attributes.position.needsUpdate = true;
+        }
+
+        function updateImpactSparks(dt) {
+            if (sparkLife <= 0) return;
+            sparkLife = Math.max(0, sparkLife - dt);
+            sparkMat.opacity = Math.min(1, sparkLife * 1.6);
+            for (let i = 0; i < sparkCount; i++) {
+                sparkPos[i * 3] += sparkVel[i * 3] * dt;
+                sparkPos[i * 3 + 1] += sparkVel[i * 3 + 1] * dt;
+                sparkPos[i * 3 + 2] += sparkVel[i * 3 + 2] * dt;
+                sparkVel[i * 3 + 1] -= 9.5 * dt; // Gravity
+            }
+            sparkGeo.attributes.position.needsUpdate = true;
+            if (sparkLife <= 0) sparkSystem.visible = false;
+        }
+
         function setObstacleVariant(stageNum) {
             obstacles.forEach(obs => {
                 [1, 2, 3, 4].forEach(s => {
@@ -515,6 +564,8 @@ window.SeatEvo.SceneManager = (function () {
             rightSeatAnchor,
             laserBeam,
             infotainment,
+            triggerImpactSparks,
+            updateImpactSparks,
             setObstacleVariant,
             setRoofVisibility
         };
