@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Seat Evo Pro — 3D Koltuk Yarışı & Showroom Simülasyonu</title>
-    <meta name="description" content="5 çarpma haklı, kilitli koltuk ilerlemeli, Turbo ve toplanabilir ödüllü 3D otomotiv koltuk oyunu, 3D Konfigüratör ve AI Asistan.">
+    <title>Seat Evo Pro — 3D Arcade Koltuk Yarışı & Showroom</title>
+    <meta name="description" content="3D trafik sollama, Kıl Payı kombo, Nitro, Hız Bantları, Enerji Kalkanı, 6-Vites Takometre, 5 Çarpma Hakkı ve 3D Koltuk Konfigüratörü.">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="src/css/styles.css?v=2.2">
+    <link rel="stylesheet" href="src/css/styles.css?v=3.0">
 </head>
 <body class="text-slate-100">
 
@@ -21,13 +21,18 @@
     <!-- 3D ETİKETLER -->
     <div id="cv-overlay"></div>
 
-    <!-- ANLIK ÇARPMA / ÖDÜL BİLDİRİMİ -->
+    <!-- 3 - 2 - 1 - BAŞLA! YARIŞ GERİ SAYIMI -->
+    <div id="race-countdown">
+        <div id="countdown-text" class="font-tech font-black text-7xl md:text-8xl text-cyan-300">3</div>
+    </div>
+
+    <!-- ANLIK KIL PAYI / ÇARPMA / POWER-UP BİLDİRİMİ -->
     <div id="event-toast"></div>
 
     <!-- AŞAMA GEÇİŞ BİLDİRİMİ -->
     <div id="stage-transition-banner" class="pro-panel px-7 py-3.5 rounded-2xl border border-cyan-400/50 text-center">
         <div id="banner-sub" class="text-[10px] font-tech tracking-widest text-cyan-400 uppercase">YENİ KOLTUK KİLİDİ AÇILDI!</div>
-        <div id="banner-title" class="text-xl font-tech font-extrabold text-white mt-0.5">STEP 1: AHŞAP TABURE</div>
+        <div id="banner-title" class="text-xl font-tech font-extrabold text-white mt-0.5">ETAP 1: AHŞAP TABURE</div>
     </div>
 
     <!-- OTONOM AI MÜDAHALE POPUP'I -->
@@ -43,11 +48,11 @@
         🖱️ 360° İnceleme: Döndürmek için sürükle • Yakınlaşmak için tekerlek • Çıkmak için [C]
     </div>
 
-    <!-- 1. SADE & ŞIK GİRİŞ EKRANI -->
+    <!-- 1. GİRİŞ EKRANI -->
     <div id="start-screen">
         <div class="max-w-3xl mx-auto flex flex-col items-center">
             <div class="px-4 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/35 text-cyan-300 text-[11px] font-tech tracking-widest uppercase mb-5">
-                SEAT EVO PRO • 3D KOLTUK YARIŞI & SHOWROOM
+                SEAT EVO PRO • 3D ARCADE RACING & SHOWROOM
             </div>
 
             <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight text-white leading-tight mb-5 drop-shadow-[0_10px_30px_rgba(0,0,0,0.85)]">
@@ -59,13 +64,13 @@
             </h1>
 
             <p class="text-slate-300 text-sm md:text-base max-w-xl mb-8 leading-relaxed">
-                Her etapta <b>5 çarpma hakkın</b> var! Engellerden kaç, altın yıldızları ve yeşil tamir kitlerini topla,
-                <b>4 koltuğun kilidini aç</b> — ya da <b>3D Konfigüratörde</b> kendi koltuğunu tasarla!
+                3 şeritli yolda <b>trafiği kıl payı solla</b>, hız bantları ve <b>Nitro</b> ile uç,
+                <b>Enerji Kalkanı & Tamir Kitleri</b> topla ve 5 çarpma olmadan <b>4 koltuğun kilidini aç</b>!
             </p>
 
             <div class="flex flex-wrap items-center justify-center gap-3.5 mb-7">
-                <button onclick="SeatEvoApp.startGame()" class="interactive group px-9 py-4 rounded-xl font-tech font-bold text-sm tracking-wider bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 shadow-[0_0_35px_rgba(56,189,248,0.45)] transition-all duration-300 transform hover:scale-105 flex items-center gap-2.5 cursor-pointer">
-                    <span>🏁 OYUNA BAŞLA</span>
+                <button onclick="SeatEvoApp.startGame()" class="interactive group px-9 py-4 rounded-xl font-tech font-bold text-sm tracking-wider bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 shadow-[0_0_38px_rgba(56,189,248,0.5)] transition-all duration-300 transform hover:scale-105 flex items-center gap-2.5 cursor-pointer">
+                    <span>🏁 YARIŞA BAŞLA</span>
                     <span class="text-base group-hover:translate-x-1 transition-transform">➔</span>
                 </button>
                 <button onclick="SeatEvoApp.configurator.openDrawer(true)" class="interactive px-7 py-4 rounded-xl font-tech font-bold text-sm tracking-wider bg-slate-900/90 hover:bg-slate-800 border border-purple-400/60 hover:border-purple-300 text-purple-200 shadow-[0_0_25px_rgba(168,85,247,0.28)] transition-all duration-300 transform hover:scale-105 cursor-pointer">
@@ -73,52 +78,44 @@
                 </button>
             </div>
 
-            <div class="flex flex-wrap items-center justify-center gap-4 text-[11px] text-slate-400">
-                <span>🛡️ 5 Çarpma Hakkı</span>
+            <div class="flex flex-wrap items-center justify-center gap-3.5 text-[11px] text-slate-300">
+                <span>🏎️ 3D Trafik & Kıl Payı</span>
                 <span>•</span>
-                <span>⚡ Space Turbo</span>
+                <span>🚀 Hız Bantları & Nitro</span>
                 <span>•</span>
-                <span>⭐ Yıldız & Tamir Kitleri</span>
+                <span>🛡️ Kalkan & 5 Can</span>
                 <span>•</span>
-                <span>🔒 Kilitli Koltuk Evrimi</span>
+                <span>🏁 Bitiş Kapısı & ⭐⭐⭐</span>
             </div>
         </div>
     </div>
 
-    <!-- 2. FERAH, TEMİZ & OYUN ODAKLI HUD -->
+    <!-- 2. PROFESYONEL ARCADE YARIŞ HUD'U -->
     <div id="game-hud">
 
-        <!-- ÜST BAR: 3 Sade Kart -->
+        <!-- ÜST BAR -->
         <div class="flex justify-between items-start gap-3">
 
-            <!-- SOL ÜST: Koltuk Adı + 5 Can Kalkanı + Turbo Barı -->
+            <!-- SOL ÜST: Etap, 5 Can Kalkanı, Süre & Uyarılar -->
             <div class="interactive pro-panel px-3.5 py-2.5 rounded-2xl w-64 border-l-4 border-cyan-400">
-                <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center justify-between mb-1">
                     <div>
-                        <span id="left-step-label" class="text-[9px] font-tech font-bold tracking-widest text-cyan-400 uppercase block">STEP 1 / 4</span>
+                        <span id="left-step-label" class="text-[9px] font-tech font-bold tracking-widest text-cyan-400 uppercase block">ETAP 1 / 4</span>
                         <h2 id="left-title" class="text-sm font-extrabold text-white leading-tight">Ahşap Tabure</h2>
                     </div>
-                    <span id="hud-crash-count" class="text-[10px] font-tech font-bold text-emerald-400">0 / 5 Çarpma</span>
+                    <div class="text-right">
+                        <span id="hud-timer" class="text-[11px] font-mono-tech font-bold text-slate-200 block">00:00.0</span>
+                        <span id="hud-crash-count" class="text-[9.5px] font-tech font-bold text-emerald-400">0 / 5 Çarpma</span>
+                    </div>
                 </div>
 
-                <!-- 5 Can Göstergesi -->
-                <div id="hud-lives-icons" class="flex items-center gap-1.5 mb-2">
+                <!-- 5 Can Göstergesi (+ Kalkan Rozeti) -->
+                <div id="hud-lives-icons" class="flex items-center gap-1 mt-1">
                     <span class="text-sm">🛡️</span>
                     <span class="text-sm">🛡️</span>
                     <span class="text-sm">🛡️</span>
                     <span class="text-sm">🛡️</span>
                     <span class="text-sm">🛡️</span>
-                </div>
-
-                <!-- Turbo Barı -->
-                <div>
-                    <div class="flex justify-between text-[9px] mb-0.5">
-                        <span class="text-amber-300 font-tech font-bold">⚡ TURBO [SPACE]</span>
-                        <span id="turbo-text" class="font-tech font-bold text-amber-300">100%</span>
-                    </div>
-                    <div class="w-full bg-slate-950 h-1.5 rounded-full overflow-hidden border border-slate-800">
-                        <div id="turbo-bar" class="bg-gradient-to-r from-amber-500 via-yellow-400 to-cyan-300 h-full transition-all duration-100" style="width: 100%"></div>
-                    </div>
                 </div>
 
                 <!-- 3/5 ve 4/5 Çarpma Uyarısı -->
@@ -127,7 +124,7 @@
                 <!-- Durumsal Aksiyon Butonları -->
                 <div id="stage2-ai-fix" class="mt-2 hidden">
                     <button onclick="SeatEvoApp.recalibrateWeld()" class="w-full py-1.5 px-2 rounded-lg bg-rose-500/30 border border-rose-400 text-rose-200 text-[10px] font-tech font-bold hover:bg-rose-500/45 transition animate-pulse cursor-pointer">
-                        🔧 KAYNAK KALİBRE ET [R] (+50)
+                        🔧 KAYNAK KALİBRE ET [R] (+60)
                     </button>
                 </div>
                 <div id="stage4-controls" class="mt-2 hidden">
@@ -137,31 +134,26 @@
                 </div>
             </div>
 
-            <!-- ÜST ORTA: Sade İlerleme & Hedef Şeridi -->
+            <!-- ÜST ORTA: Yarış Mesafesi & Bitiş Çizgisi İlerleme Barı -->
             <div class="interactive pro-panel px-4 py-2.5 rounded-2xl w-[360px] mission-panel-responsive border-t-2 border-cyan-400">
                 <div class="flex justify-between items-center mb-1">
                     <span id="mission-badge" class="text-[10px] font-tech font-bold tracking-wider text-cyan-400 uppercase">ETAP 1: AHŞAP TABURE</span>
-                    <span id="mission-progress-text" class="text-xs font-tech font-bold text-amber-400">0 / 140 m</span>
+                    <span id="mission-progress-text" class="text-xs font-tech font-bold text-amber-400">0 / 450 m</span>
                 </div>
                 <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800 mb-1.5">
                     <div id="mission-bar" class="bg-gradient-to-r from-cyan-500 via-sky-400 to-emerald-400 h-full transition-all duration-150" style="width: 0%"></div>
                 </div>
                 <p id="mission-desc" class="text-[10.5px] text-slate-300 truncate">
-                    5 çarpma olmadan 140m ilerle! Yıldızları topla, engellerden kaç!
+                    Güneşli Kıyı Pisti: Trafiği solla ve 450m bitiş kapısına ulaş!
                 </p>
             </div>
 
-            <!-- SAĞ ÜST: Hız, Seri, Skor, Rekor & Kilitli Etaplar -->
+            <!-- SAĞ ÜST: Kombo, Skor, Kredi, Rekor & Kilitli Etaplar -->
             <div class="interactive pro-panel px-3.5 py-2.5 rounded-2xl flex flex-col items-end gap-1.5">
                 <div class="flex items-center gap-3">
                     <div class="text-center">
-                        <span class="text-[8.5px] font-semibold text-slate-400 uppercase block">HIZ</span>
-                        <span id="speed-indicator" class="text-xs font-tech font-bold text-cyan-400">0 km/h</span>
-                    </div>
-                    <div class="h-5 w-px bg-slate-800"></div>
-                    <div class="text-center">
-                        <span class="text-[8.5px] font-semibold text-slate-400 uppercase block">SERİ</span>
-                        <span id="hud-streak" class="text-xs font-tech font-bold text-slate-300">x0</span>
+                        <span class="text-[8.5px] font-semibold text-slate-400 uppercase block">KOMBO</span>
+                        <span id="hud-streak" class="text-xs font-tech font-bold text-slate-300">x1</span>
                     </div>
                     <div class="h-5 w-px bg-slate-800"></div>
                     <div class="text-center">
@@ -170,8 +162,13 @@
                     </div>
                     <div class="h-5 w-px bg-slate-800"></div>
                     <div class="text-center">
-                        <span class="text-[8.5px] font-semibold text-amber-400 uppercase block">🏆 REKOR</span>
-                        <span id="hud-highscore" class="text-xs font-tech font-bold text-amber-300">0</span>
+                        <span class="text-[8.5px] font-semibold text-amber-300 uppercase block">🪙 KREDİ</span>
+                        <span id="hud-credits" class="text-xs font-tech font-bold text-amber-300">0</span>
+                    </div>
+                    <div class="h-5 w-px bg-slate-800"></div>
+                    <div class="text-center">
+                        <span class="text-[8.5px] font-semibold text-cyan-300 uppercase block">🏆 REKOR</span>
+                        <span id="hud-highscore" class="text-xs font-tech font-bold text-cyan-300">0</span>
                     </div>
                 </div>
                 <div class="flex items-center gap-1 border-t border-slate-800/80 pt-1.5 w-full justify-end">
@@ -184,13 +181,12 @@
             </div>
         </div>
 
-        <!-- ORTA SOL: İSTEĞE BAĞLI GRAFİK & TELEMETRİ PANELİ (Varsayılan KAPALI — [T] ile açılır) -->
+        <!-- ORTA SOL: İSTEĞE BAĞLI GRAFİK & TELEMETRİ PANELİ ([T] ile açılır) -->
         <div id="telemetry-dock" class="interactive pro-panel dock-hidden p-3 rounded-2xl w-72 my-auto border-l-2 border-purple-400/70">
             <div class="flex items-center justify-between mb-2">
                 <span class="text-[10px] font-tech font-bold text-purple-300 tracking-wider">CANLI SENSÖR & GRAFİKLER</span>
                 <button onclick="SeatEvoApp.toggleTelemetryDock()" class="text-slate-400 hover:text-white text-xs font-bold cursor-pointer">✕</button>
             </div>
-
             <div class="grid grid-cols-3 gap-1.5 mb-2 text-center bg-slate-950/70 p-1.5 rounded-xl border border-slate-800">
                 <div>
                     <span class="text-[8.5px] text-slate-400 block">SARSINTI</span>
@@ -205,7 +201,6 @@
                     <span id="hud-comfort" class="text-[11px] font-tech font-bold text-sky-400">10%</span>
                 </div>
             </div>
-
             <div class="mb-2">
                 <div class="flex justify-between text-[9px] text-slate-400 mb-0.5">
                     <span><span class="text-rose-400">■</span> Yol Sarsıntısı</span>
@@ -223,32 +218,53 @@
                     <canvas id="canvas-gmeter" width="118" height="100" class="w-full rounded-lg border border-slate-800"></canvas>
                 </div>
             </div>
-
             <div id="ai-live-log" class="mt-2 pt-2 border-t border-slate-800/80 text-[10px] text-slate-300 leading-snug">
                 ⚠️ Canlı sensör akışı aktif.
             </div>
         </div>
 
-        <!-- ALT BAR: Sol Tuşlar | Orta Şık Araç Dock'u | Sağ AI Asistan -->
+        <!-- ALT BAR: Sol 6-Vites Yarış Takometresi | Orta Sade Dock | Sağ AI Asistan -->
         <div class="flex justify-between items-end gap-3">
 
-            <!-- SOL ALT: Minimal WASD + Space + Sürüş Modu -->
-            <div class="flex flex-col gap-1.5 items-start">
+            <!-- SOL ALT: NEED FOR SPEED TARZI 6-VİTES SVG TAKOMETRE + NITRO + KONTROLLER -->
+            <div class="flex items-end gap-2.5">
+                <div class="interactive pro-panel px-3 py-2 rounded-2xl border border-cyan-400/35 flex items-center gap-3">
+                    <div class="relative w-24 h-20 flex items-center justify-center">
+                        <svg viewBox="0 0 110 92" class="w-full h-full overflow-visible">
+                            <!-- Background RPM Track -->
+                            <path d="M 16 78 A 44 44 0 1 1 94 78" fill="none" stroke="rgba(51,65,85,0.65)" stroke-width="8" stroke-linecap="round"/>
+                            <!-- Dynamic Glowing RPM Arc -->
+                            <path id="tach-rpm-arc" d="M 16 78 A 44 44 0 1 1 94 78" fill="none" stroke="#22d3ee" stroke-width="8" stroke-linecap="round" stroke-dasharray="210" stroke-dashoffset="190"/>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pt-2">
+                            <span id="tach-speed" class="text-xl font-tech font-black text-white leading-none">0</span>
+                            <span class="text-[8px] font-tech text-slate-400 tracking-widest mt-0.5">KM/H</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-col justify-between h-[70px] w-24">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[9px] font-tech text-slate-400">VİTES</span>
+                            <span id="tach-gear" class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-xs font-tech font-black text-cyan-300">N</span>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[8.5px] font-tech font-bold text-amber-300 mb-0.5">
+                                <span>⚡ NITRO</span>
+                                <span>[SPACE]</span>
+                            </div>
+                            <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-700">
+                                <div id="tach-nitro-bar" class="bg-gradient-to-r from-amber-500 via-yellow-300 to-cyan-300 h-full transition-all duration-75" style="width: 100%"></div>
+                            </div>
+                        </div>
+                        <div class="text-[9px] text-slate-400 font-mono-tech">WASD + SPACE</div>
+                    </div>
+                </div>
+
+                <!-- Step 4 Sürüş Modları -->
                 <div id="drive-mode-bar" class="interactive hidden pro-panel px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 border border-purple-400/35">
                     <span class="text-[9px] font-tech font-bold text-purple-300">MOD:</span>
                     <button onclick="SeatEvoApp.setDriveMode('comfort')" data-mode="comfort" class="drive-mode-btn hud-btn active">COMFORT</button>
                     <button onclick="SeatEvoApp.setDriveMode('sport')" data-mode="sport" class="drive-mode-btn hud-btn">SPORT</button>
                     <button onclick="SeatEvoApp.setDriveMode('eco')" data-mode="eco" class="drive-mode-btn hud-btn">ECO</button>
-                </div>
-
-                <div class="interactive pro-panel px-3 py-1.5 rounded-xl flex items-center gap-2 text-[10px] text-slate-300">
-                    <span class="key-cap">W</span>
-                    <span class="key-cap">A</span>
-                    <span class="key-cap">S</span>
-                    <span class="key-cap">D</span>
-                    <span class="text-slate-500">|</span>
-                    <span class="key-cap">SPACE</span>
-                    <span class="text-amber-300 font-semibold">Turbo</span>
                 </div>
             </div>
 
@@ -306,13 +322,13 @@
 
                     <div id="ai-chat-messages" class="p-3 h-52 overflow-y-auto space-y-2.5 bg-slate-950/60">
                         <div class="p-2.5 rounded-xl chat-bubble-ai leading-relaxed text-[11.5px]">
-                            <span class="font-bold text-cyan-300">AI Asistan:</span> 👋 Merhaba! Oyun verilerini analiz edebilir, koltuk fiyatlarını hesaplayabilir veya <b>"Konyak deri yap"</b>, <b>"X-Ray aç"</b>, <b>"Karşılaştır"</b> gibi komutlarını anında uygulayabilirim!
+                            <span class="font-bold text-cyan-300">AI Asistan:</span> 👋 Merhaba! Yarış telemetrini analiz edebilir, koltuk fiyatlarını hesaplayabilir veya <b>"Konyak deri yap"</b>, <b>"X-Ray aç"</b>, <b>"Karşılaştır"</b> gibi komutlarını anında uygulayabilirim!
                         </div>
                     </div>
 
                     <div class="px-2.5 py-2 bg-slate-900/80 border-t border-slate-800/80 flex gap-1.5 overflow-x-auto">
-                        <button onclick="SeatEvoApp.chatbot.askPreset('Şu anki bütünlük, yorgunluk ve sürüş telemetrimi analiz et')" class="chat-preset-btn bg-purple-500/20 border border-purple-400/40 text-purple-200 hover:bg-purple-500/35">
-                            📊 Sürüş Analizi
+                        <button onclick="SeatEvoApp.chatbot.askPreset('Şu anki can, çarpma ve yarış verilerimi analiz et')" class="chat-preset-btn bg-purple-500/20 border border-purple-400/40 text-purple-200 hover:bg-purple-500/35">
+                            📊 Yarış Analizi
                         </button>
                         <button onclick="SeatEvoApp.chatbot.askPreset('Seçili koltuğun birim fiyatı, ağırlığı ve filo teklifi nedir?')" class="chat-preset-btn bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/35">
                             💼 Fiyat & Teklif
@@ -421,19 +437,19 @@
         </div>
     </aside>
 
-    <!-- 4. GAME OVER (5 ÇARPMA — OYUN BİTTİ) MODALI -->
+    <!-- 4. GAME OVER (5 ÇARPMA — YENİ KOLTUĞA GEÇİLEMEZ!) MODALI -->
     <div id="fail-modal" class="modal-backdrop">
         <div class="pro-panel max-w-lg w-full p-6 rounded-3xl border-2 border-rose-500/70 text-center shadow-[0_0_60px_rgba(244,63,94,0.35)]">
             <div class="inline-block px-4 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 text-[10px] font-tech font-bold tracking-widest uppercase mb-3">
                 💀 GAME OVER • 5 ÇARPMA LİMİTİ AŞILDI
             </div>
-            <h2 id="fail-title" class="text-xl md:text-2xl font-tech font-extrabold text-white mb-2">GAME OVER — KOLTUĞUNUZ DEĞİŞTİRİLMELİ!</h2>
+            <h2 id="fail-title" class="text-xl md:text-2xl font-tech font-extrabold text-white mb-2">GAME OVER — YENİ KOLTUĞA GEÇİLEMEZ!</h2>
             <p id="fail-reason" class="text-xs text-slate-200 leading-relaxed mb-5"></p>
 
             <div class="grid grid-cols-3 gap-2.5 mb-5">
                 <div class="bg-slate-900/90 border border-slate-800 p-2.5 rounded-xl">
                     <span class="text-[9px] text-slate-400 block font-tech">ETAP</span>
-                    <span id="fail-stat-stage" class="text-[11px] font-tech font-bold text-white">STEP 1</span>
+                    <span id="fail-stat-stage" class="text-[11px] font-tech font-bold text-white">ETAP 1</span>
                 </div>
                 <div class="bg-slate-900/90 border border-slate-800 p-2.5 rounded-xl">
                     <span class="text-[9px] text-slate-400 block font-tech">ÇARPMA</span>
@@ -450,7 +466,7 @@
                     ↻ BU ETABI TEKRAR OYNA (5 CAN YENİLENİR)
                 </button>
                 <button onclick="SeatEvoApp.restartSimulation()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-tech font-bold text-xs transition cursor-pointer">
-                    ⏮️ STEP 1'DEN BAŞTAN BAŞLA
+                    ⏮️ ETAP 1'DEN BAŞTAN BAŞLA
                 </button>
             </div>
         </div>
@@ -526,12 +542,12 @@
         </div>
     </div>
 
-    <!-- 6. YENİ KOLTUK KİLİT AÇMA SORUSU (QUIZ) MODALI -->
+    <!-- 6. BİTİŞ ÇİZGİSİ & YENİ KOLTUK KİLİT AÇMA MODALI -->
     <div id="quiz-modal" class="modal-backdrop">
         <div class="pro-panel max-w-lg w-full p-6 rounded-2xl border border-cyan-400/45 text-left">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-                <span class="text-xs font-tech font-bold tracking-wider text-cyan-400 uppercase">🔓 ETAP GEÇİLDİ • YENİ KOLTUK KİLİDİNİ AÇ</span>
-                <span class="text-xs font-tech font-bold px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">+250 PUAN</span>
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
+                <span class="text-xs font-tech font-bold tracking-wider text-cyan-400 uppercase">🏁 BİTİŞ GEÇİLDİ • KİLİT AÇMA SORUSU</span>
+                <span id="quiz-stars" class="text-xs font-tech font-bold text-amber-300">⭐⭐⭐ • 00:15.2</span>
             </div>
             <h3 id="quiz-question" class="text-sm md:text-base font-bold text-white leading-relaxed mb-4"></h3>
             <div id="quiz-options" class="space-y-2.5 mb-3"></div>
@@ -539,15 +555,15 @@
         </div>
     </div>
 
-    <!-- 7. FİNAL ZAFER & SERTİFİKA MODALI -->
+    <!-- 7. FİNAL ŞAMPİYONLUK MODALI -->
     <div id="report-modal" class="modal-backdrop">
         <div class="pro-panel max-w-xl w-full p-7 rounded-3xl border border-emerald-400/50 text-center shadow-[0_0_60px_rgba(16,185,129,0.25)]">
             <div class="inline-block px-4 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-tech font-bold tracking-widest uppercase mb-3">
-                🏆 TEBRİKLER • TÜM KOLTUKLARIN KİLİDİ AÇILDI!
+                🏆 ŞAMPİYONLUK TAMAMLANDI • TÜM KOLTUKLAR AÇILDI!
             </div>
-            <h2 class="text-2xl md:text-3xl font-tech font-extrabold text-white mb-2">ŞAMPİYONLUK TAMAMLANDI</h2>
+            <h2 class="text-2xl md:text-3xl font-tech font-extrabold text-white mb-2">YARIŞ ŞAMPİYONU OLDUN!</h2>
             <p class="text-xs text-slate-300 mb-6">
-                Ahşap tabureden Otonom VIP Akıllı Kabine kadar 4 etabın tamamını başarıyla bitirdin!
+                Ahşap tabureden Otonom VIP Akıllı Kabine kadar 4 etabın tamamını başarıyla kazandın!
             </p>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
@@ -556,8 +572,8 @@
                     <span id="report-score" class="text-lg font-tech font-extrabold text-emerald-400">1000 PUAN</span>
                 </div>
                 <div class="bg-slate-900/90 border border-slate-800 p-3 rounded-xl">
-                    <span class="text-[9.5px] text-slate-400 block font-tech">DERECE</span>
-                    <span id="report-grade" class="text-lg font-tech font-extrabold text-cyan-400">S+</span>
+                    <span class="text-[9.5px] text-slate-400 block font-tech">DERECE & YILDIZ</span>
+                    <span id="report-grade" class="text-lg font-tech font-extrabold text-cyan-400">S+ (12/12⭐)</span>
                 </div>
                 <div class="bg-slate-900/90 border border-slate-800 p-3 rounded-xl col-span-2 sm:col-span-1">
                     <span class="text-[9.5px] text-slate-400 block font-tech">SARSINTI AZALMA</span>
@@ -565,10 +581,10 @@
                 </div>
                 <div class="bg-slate-900/90 border border-slate-800 p-3 rounded-xl">
                     <span class="text-[9.5px] text-slate-400 block font-tech">TOPLAM MESAFE</span>
-                    <span id="report-distance" class="text-sm font-tech font-bold text-white">715 m</span>
+                    <span id="report-distance" class="text-sm font-tech font-bold text-white">2510 m</span>
                 </div>
                 <div class="bg-slate-900/90 border border-slate-800 p-3 rounded-xl col-span-1 sm:col-span-2">
-                    <span class="text-[9.5px] text-slate-400 block font-tech">ÇARPMA & EN İYİ SERİ</span>
+                    <span class="text-[9.5px] text-slate-400 block font-tech">ÇARPMA & KIL PAYI</span>
                     <span id="report-crashes" class="text-sm font-tech font-bold text-rose-300">0</span>
                 </div>
             </div>
@@ -581,7 +597,7 @@
                     🎨 3D KONFİGÜRATÖR
                 </button>
                 <button onclick="SeatEvoApp.enterFreeDriveMode()" class="px-4 py-2.5 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/50 text-xs font-tech font-bold text-emerald-200 transition cursor-pointer">
-                    🏎️ SERBEST SÜRÜŞ
+                    🏎️ SERBEST YARIŞ
                 </button>
                 <button onclick="SeatEvoApp.restartSimulation()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-tech font-bold text-slate-300 transition cursor-pointer">
                     ↻ TEKRAR OYNA
@@ -591,13 +607,13 @@
     </div>
 
     <!-- MODÜLER UYGULAMA MİMARİSİ -->
-    <script src="src/js/config.js?v=2.2"></script>
-    <script src="src/js/audio.js?v=2.2"></script>
-    <script src="src/js/seats.js?v=2.2"></script>
-    <script src="src/js/scene.js?v=2.2"></script>
-    <script src="src/js/telemetry.js?v=2.2"></script>
-    <script src="src/js/configurator.js?v=2.2"></script>
-    <script src="src/js/chatbot.js?v=2.2"></script>
-    <script src="src/js/main.js?v=2.2"></script>
+    <script src="src/js/config.js?v=3.0"></script>
+    <script src="src/js/audio.js?v=3.0"></script>
+    <script src="src/js/seats.js?v=3.0"></script>
+    <script src="src/js/scene.js?v=3.0"></script>
+    <script src="src/js/telemetry.js?v=3.0"></script>
+    <script src="src/js/configurator.js?v=3.0"></script>
+    <script src="src/js/chatbot.js?v=3.0"></script>
+    <script src="src/js/main.js?v=3.0"></script>
 </body>
 </html>

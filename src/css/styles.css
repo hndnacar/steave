@@ -454,6 +454,35 @@ body.xray-mode .xray-scanlines {
     background: rgba(30, 41, 59, 0.5);
 }
 
+/* 3-2-1-BAŞLA! Arcade Race Countdown Overlay */
+#race-countdown {
+    position: absolute;
+    inset: 0;
+    z-index: 39;
+    pointer-events: none;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+#race-countdown.active-countdown {
+    opacity: 1;
+}
+@keyframes countdownPop {
+    0% { transform: scale(1.75); opacity: 0; }
+    35% { transform: scale(1.0); opacity: 1; }
+    100% { transform: scale(0.92); opacity: 0.95; }
+}
+.countdown-pop {
+    animation: countdownPop 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Racing Tachometer SVG Arc Smoothness */
+#tach-rpm-arc {
+    transition: stroke-dashoffset 0.08s linear, stroke 0.15s ease;
+}
+
 /* Chatbot styling */
 #ai-chat-window {
     user-select: text;

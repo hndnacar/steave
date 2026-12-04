@@ -42,25 +42,29 @@ Tüm koltuk modellerinin sarsıntı seviyesi, konfor, akıllı özellikler, ağ�
 
 ---
 
-## 🎮 Oyun Nasıl Oynanır? (Kurallar & Mekanikler)
+## 🎮 Oyun Nasıl Oynanır? (Arcade Yarış Kuralları & Mekanikler)
 
-1. **5 Çarpma Hakkı & Can Kalkanları (`0 / 5 Çarpma`):**
-   - Her etapta **5 çarpma hakkınız** vardır (sol üstte 5 adet `🛡️` kalkan olarak görünür).
-   - **1. ve 2. çarpma:** Araç yavaşlar, 3D kıvılcım patlaması olur, `-40 Puan` düşer ve temiz geçiş seriniz sıfırlanır.
-   - **3. çarpma (`3/5`):** Ekranda sarı uyarı çıkar: *"⚠️ Koltuğunuz hasar gördü! Değiştirmeniz veya yeşil tamir kiti toplamanız gerekiyor!"*
-   - **4. çarpma (`4/5`):** Kırmızı acil alarm yanar: *"🚨 SON CAN! Bir çarpma daha olursa oyun biter!"*
-   - **5. çarpma (`5/5`):** **💀 GAME OVER!** Oyun biter ve **bir sonraki koltuğun kilidini açamazsınız**. Etabı tekrar oynamanız gerekir.
-2. **🔒 Kilitli Koltuk Evrimi (Seviye Atlama):**
-   - Oyuna **Step 1 (Ahşap Tabure)** ile başlarsınız. `Step 2`, `Step 3` ve `Step 4` kilitlidir (`🔒`).
-   - Etabın hedef mesafesini 5 çarpmaya ulaşmadan tamamlayıp bölüm sonundaki kısa mühendislik sorusunu doğru bildiğinizde bir sonraki koltuğun kilidi açılır ve `+250 Puan` kazanırsınız.
-3. **⚡ Turbo Hızlandırma (`[SPACE]` veya `[SHIFT]`):**
-   - `W` ile gaz verirken `SPACE` tuşuna basılı tutarsanız **Turbo** devreye girer! Hız yükselir, kamera açısı sinematik olarak genişler ve parkuru çok daha hızlı geçersiniz.
-4. **⭐ Yolda Toplanabilir Ödüller:**
-   - **Altın Kristal (Yıldız):** Yoldan topladığınızda **`+75 Puan`** verir ve Turbo barınızı **`+%35`** doldurur.
-   - **Yeşil Artı (Tamir Kiti):** Yoldan topladığınızda **`+50 Puan`** verir ve kaybettiğiniz **1 Can Kalkanını onarır (`-1 Çarpma`)**!
-5. **🔥 Temiz Geçiş Kombo Serisi & 🏆 Kişisel Rekor:**
-   - Engellere çarpmadan her geçtiğinizde **`+25 Puan`** (ve seri arttıkça ekstra bonus) kazanırsınız.
-   - En yüksek skorunuz tarayıcınızda otomatik olarak **🏆 REKOR** olarak saklanır.
+1. **🚦 `3 - 2 - 1 - BAŞLA!` Yarış Geri Sayımı & Süre:**
+   - Her etap heyecanlı bir yarış geri sayımıyla başlar (geri sayımda `W` basılı tutarsan hızlı kalkış yaparsın!).
+   - Üstteki kronometre süreni tutar; etabı az çarpmayla bitirerek **⭐ / ⭐⭐ / ⭐⭐⭐ (3 Yıldız)** kazanırsın.
+2. **🏎️ 3 Şeritli 3D Trafik & `⚡ KIL PAYI SOLLAMA` Kombo Sistemi:**
+   - Yolda seninle birlikte ilerleyen, kırmızı stop lambalı **3D trafik araçları** vardır.
+   - Yüksek hızda bir trafik aracının hemen yanından sıyrıldığında **`⚡ KIL PAYI SOLLAMA!`** tetiklenir; kombo çarpanın (`x1 → x5`) artar, ekstra puan, **🪙 Kredi** ve **+%16 Nitro** kazanırsın!
+3. **🚀 Asfalt Üstü Neon Hız Bantları (`>>>`) & `⚡ NITRO [SPACE]`:**
+   - Asfalt üzerindeki parlak cyan hız bantlarının üzerinden geçince araç anlık süper hızlanmaya geçer, kamera açısı genişler ve kenarlardan **3D hız çizgileri (warp streaks)** akar!
+   - Sol alttaki **6-Vitesli Yarış Takometresi** gerçek zamanlı devir (RPM), vites (`1–6`), hız (`280+ km/h`) ve Nitro barını gösterir.
+4. **🛡️ 5 Çarpma Hakkı & Sıkı Game Over Kuralı (`0 / 5 Çarpma`):**
+   - **3. çarpmada (`3/5`):** Sarı hasar uyarısı çıkar.
+   - **4. çarpmada (`4/5`):** Kırmızı acil **SON CAN** alarmı yanar.
+   - **5. çarpmada (`5/5`):** **💀 GAME OVER!** Oyun biter ve **yeni koltuğa kesinlikle geçilemez** — etabı tekrar oynayarak geçmen gerekir.
+5. **⭐ Yolda Toplanabilir 3 Farklı Power-Up:**
+   - **⭐ Altın Coin:** `+100 Puan`, `+25 🪙 Kredi` ve `+%32 Nitro` verir.
+   - **🛡️ Mavi Enerji Kalkanı:** Kabin etrafında parlayan koruma kalkanı açar ve **sonraki 1 çarpmayı sıfır hasarla engeller!**
+   - **🔧 Yeşil Tamir Kiti:** `+60 Puan` verir ve kaybettiğin **1 Can Kalkanını onarır (`-1 Çarpma`)**!
+6. **🏁 3D Damalı Bitiş Kapısı (`FINISH`) & 🔒 Kilitli Koltuk Evrimi:**
+   - Son 135 metrede yolun ilerisinde fiziksel **3D Damalı `FINISH` Kapısı** görünür; içinden geçerek bölümü tamamlar, yıldızlarını alır ve bir sonraki koltuğun kilidini açarsın!
+7. **🎵 6-Vites Motor Sesi & Prosedürel Synthwave Yarış Müziği:**
+   - Harici dosya olmadan Web Audio API ile her vites geçişinde değişen motor devri, dinamik synthwave bas ritmi, Kıl Payı geçiş sesi ve kalkan efektleri üretilir.
 
 ---
 

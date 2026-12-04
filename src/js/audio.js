@@ -1,7 +1,7 @@
 /**
- * SEAT EVO PRO — Procedural Web Audio Synthesizer
- * Generates realistic engine hum, stage-dependent road rumble, rain ambience,
- * laser scan sweeps, impact thuds, and sci-fi UI chimes with zero external audio assets.
+ * SEAT EVO PRO — Arcade Racing Web Audio Engine & Procedural Synthwave Beat
+ * Synthesizes 6-gear RPM engine note, subtle synthwave racing groove,
+ * nitro jet boost, near-miss whoosh, countdown tones, shield block, and victory fanfare.
  */
 window.SeatEvo = window.SeatEvo || {};
 
@@ -17,6 +17,12 @@ window.SeatEvo.AudioEngine = (function () {
     let initialized = false;
     let muted = false;
 
+    // Subtle procedural synthwave bass beat timer
+    let beatTimer = null;
+    let beatStep = 0;
+    let racingIntensity = 0;
+    const bassNotes = [55, 55, 65.4, 55, 73.4, 73.4, 65.4, 49]; // A1-C2-D2-G1 driving synth groove
+
     function init() {
         if (initialized) {
             if (ctx && ctx.state === 'suspended') ctx.resume();
@@ -31,17 +37,17 @@ window.SeatEvo.AudioEngine = (function () {
             masterGain.gain.value = muted ? 0 : 0.42;
             masterGain.connect(ctx.destination);
 
-            // 1. Dual-oscillator subtle engine hum
+            // 1. Multi-gear racing engine oscillators
             engineOsc = ctx.createOscillator();
             engineOsc2 = ctx.createOscillator();
             engineOsc.type = 'sawtooth';
             engineOsc2.type = 'triangle';
-            engineOsc.frequency.value = 52;
-            engineOsc2.frequency.value = 104;
+            engineOsc.frequency.value = 58;
+            engineOsc2.frequency.value = 116;
 
             const engineFilter = ctx.createBiquadFilter();
             engineFilter.type = 'lowpass';
-            engineFilter.frequency.value = 180;
+            engineFilter.frequency.value = 260;
 
             engineGain = ctx.createGain();
             engineGain.gain.value = 0.0;
@@ -54,7 +60,7 @@ window.SeatEvo.AudioEngine = (function () {
             engineOsc.start();
             engineOsc2.start();
 
-            // 2. White noise buffer for road vibration rumble & rain
+            // 2. Noise buffer for road rumble & rain
             const bufferSize = ctx.sampleRate * 2;
             const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
             const data = noiseBuffer.getChannelData(0);
@@ -62,7 +68,6 @@ window.SeatEvo.AudioEngine = (function () {
                 data[i] = Math.random() * 2 - 1;
             }
 
-            // Road rumble channel (lowpass noise scaled by seat vibration RMS)
             const rumbleSrc = ctx.createBufferSource();
             rumbleSrc.buffer = noiseBuffer;
             rumbleSrc.loop = true;
@@ -79,14 +84,13 @@ window.SeatEvo.AudioEngine = (function () {
             rumbleGain.connect(masterGain);
             rumbleSrc.start();
 
-            // Rain ambience channel (bandpass noise for Stage 4 storm)
             const rainSrc = ctx.createBufferSource();
             rainSrc.buffer = noiseBuffer;
             rainSrc.loop = true;
 
             const rainFilter = ctx.createBiquadFilter();
             rainFilter.type = 'bandpass';
-            rainFilter.frequency.value = 1400;
+            rainFilter.frequency.value = 1450;
             rainFilter.Q.value = 0.7;
 
             rainGain = ctx.createGain();
@@ -97,28 +101,54 @@ window.SeatEvo.AudioEngine = (function () {
             rainGain.connect(masterGain);
             rainSrc.start();
 
+            // 3. Subtle procedural driving synthwave pulse (plays smoothly when car is moving!)
+            beatTimer = setInterval(() => {
+                if (!ctx || ctx.state !== 'running' || muted || racingIntensity < 0.15) return;
+                const now = ctx.currentTime;
+                const note = bassNotes[beatStep % bassNotes.length];
+                beatStep++;
+
+                const osc = ctx.createOscillator();
+                const flt = ctx.createBiquadFilter();
+                const g = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(note, now);
+                flt.type = 'lowpass';
+                flt.frequency.setValueAtTime(220 + racingIntensity * 320, now);
+                flt.frequency.exponentialRampToValueAtTime(110, now + 0.16);
+
+                const vol = 0.045 * Math.min(1, racingIntensity);
+                g.gain.setValueAtTime(vol, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.connect(flt);
+                flt.connect(g);
+                g.connect(masterGain);
+                osc.start(now);
+                osc.stop(now + 0.19);
+            }, 220);
+
             initialized = true;
         } catch (err) {
-            console.warn("Web Audio initialization skipped:", err);
+            console.warn('Web Audio skipped:', err);
         }
     }
 
-    function updateContinuous(speedRatio, rmsNormalized, rainIntensity) {
+    function updateContinuous(speedRatio, rmsNormalized, rainIntensity, rpmNormalized = 0.3, turboActive = false) {
         if (!initialized || !ctx || ctx.state !== 'running') return;
         const now = ctx.currentTime;
+        racingIntensity = turboActive ? 1.0 : speedRatio;
 
-        // Engine pitch & volume smoothly follow speed
-        const baseFreq = 46 + speedRatio * 95;
-        engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.08);
-        engineOsc2.frequency.setTargetAtTime(baseFreq * 1.98, now, 0.08);
-        engineGain.gain.setTargetAtTime(0.035 + speedRatio * 0.09, now, 0.1);
+        // Realistic RPM-linked engine pitch (drops smoothly on gear shifts!)
+        const rpmFreq = 52 + rpmNormalized * 115 + (turboActive ? 35 : 0);
+        engineOsc.frequency.setTargetAtTime(rpmFreq, now, 0.05);
+        engineOsc2.frequency.setTargetAtTime(rpmFreq * 1.5, now, 0.05);
+        engineGain.gain.setTargetAtTime(0.032 + speedRatio * 0.075 + (turboActive ? 0.03 : 0), now, 0.08);
 
-        // Road & seat shake rumble
-        const rumbleVol = Math.min(0.24, rmsNormalized * 0.22 * (0.15 + speedRatio * 0.85));
+        const rumbleVol = Math.min(0.22, rmsNormalized * 0.2 * (0.12 + speedRatio * 0.88));
         rumbleGain.gain.setTargetAtTime(rumbleVol, now, 0.08);
-        rumbleFilter.frequency.setTargetAtTime(90 + rmsNormalized * 160, now, 0.1);
+        rumbleFilter.frequency.setTargetAtTime(90 + rmsNormalized * 165, now, 0.1);
 
-        // Dynamic rain storm sound
         rainGain.gain.setTargetAtTime(Math.max(0, Math.min(0.16, rainIntensity * 0.14)), now, 0.2);
     }
 
@@ -140,9 +170,33 @@ window.SeatEvo.AudioEngine = (function () {
         osc.stop(now + duration + 0.02);
     }
 
+    function playCountdown(isGo = false) {
+        if (isGo) {
+            playTone(587, 880, 0.28, 'triangle', 0.24);
+            setTimeout(() => playTone(880, 1175, 0.34, 'sine', 0.22), 70);
+        } else {
+            playTone(440, 440, 0.16, 'triangle', 0.18);
+        }
+    }
+
+    function playNearMiss() {
+        playTone(680, 260, 0.19, 'sine', 0.16);
+        setTimeout(() => playTone(920, 1280, 0.14, 'triangle', 0.12), 50);
+    }
+
+    function playBoostPad() {
+        playTone(220, 960, 0.32, 'sawtooth', 0.14);
+        playTone(440, 1320, 0.35, 'sine', 0.15);
+    }
+
+    function playShieldBlock() {
+        playTone(880, 320, 0.26, 'sine', 0.22);
+        playTone(520, 1040, 0.2, 'triangle', 0.16);
+    }
+
     function playImpact() {
-        playTone(130, 32, 0.24, 'triangle', 0.36);
-        playTone(85, 25, 0.3, 'sawtooth', 0.16);
+        playTone(135, 30, 0.26, 'triangle', 0.38);
+        playTone(88, 24, 0.32, 'sawtooth', 0.18);
     }
 
     function playStageUpgrade() {
@@ -150,6 +204,13 @@ window.SeatEvo.AudioEngine = (function () {
         playTone(330, 440, 0.14, 'sine', 0.14);
         setTimeout(() => playTone(440, 660, 0.18, 'sine', 0.15), 110);
         setTimeout(() => playTone(660, 880, 0.25, 'triangle', 0.15), 230);
+    }
+
+    function playVictory() {
+        if (!initialized || muted) return;
+        [523, 659, 784, 1046].forEach((f, idx) => {
+            setTimeout(() => playTone(f, f * 1.02, 0.24, 'triangle', 0.18), idx * 110);
+        });
     }
 
     function playAiAlert() {
@@ -170,14 +231,17 @@ window.SeatEvo.AudioEngine = (function () {
         playTone(220, 140, 0.22, 'sawtooth', 0.14);
     }
 
-    function playPickup(isRepair = false) {
+    function playPickup(type = 'star') {
         if (!initialized || muted) return;
-        if (isRepair) {
+        if (type === 'repair') {
             playTone(440, 660, 0.12, 'sine', 0.16);
             setTimeout(() => playTone(660, 880, 0.18, 'triangle', 0.16), 95);
+        } else if (type === 'shield') {
+            playTone(392, 784, 0.22, 'sine', 0.18);
+            setTimeout(() => playTone(784, 1174, 0.22, 'triangle', 0.16), 100);
         } else {
-            playTone(580, 980, 0.14, 'sine', 0.15);
-            setTimeout(() => playTone(980, 1320, 0.16, 'sine', 0.13), 80);
+            playTone(620, 1040, 0.13, 'sine', 0.15);
+            setTimeout(() => playTone(1040, 1420, 0.15, 'triangle', 0.13), 75);
         }
     }
 
@@ -203,8 +267,13 @@ window.SeatEvo.AudioEngine = (function () {
     return {
         init,
         updateContinuous,
+        playCountdown,
+        playNearMiss,
+        playBoostPad,
+        playShieldBlock,
         playImpact,
         playStageUpgrade,
+        playVictory,
         playAiAlert,
         playCalibration,
         playUiClick,
